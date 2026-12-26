@@ -1,0 +1,2503 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Вышибала</title>
+<!-- Yandex SDK -->
+<script src="/sdk.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Courier New', monospace;
+    background: radial-gradient(ellipse at 50% 0%, #2a1a1a 0%, #1a1414 40%, #0d0d0d 100%);
+    color: #e0e0e0;
+    text-align: center;
+    padding: 20px 20px 80px 20px;
+    margin: 0;
+    user-select: none;
+    position: relative;
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.65) 100%);
+    z-index: 1;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      radial-gradient(2px 2px at 10% 80%, rgba(255,120,60,0.5), transparent),
+      radial-gradient(1.5px 1.5px at 25% 60%, rgba(255,180,80,0.4), transparent),
+      radial-gradient(2px 2px at 40% 90%, rgba(255,90,60,0.45), transparent),
+      radial-gradient(1px 1px at 55% 70%, rgba(255,200,100,0.35), transparent),
+      radial-gradient(2px 2px at 70% 85%, rgba(255,120,60,0.4), transparent),
+      radial-gradient(1.5px 1.5px at 85% 75%, rgba(255,160,80,0.45), transparent),
+      radial-gradient(1px 1px at 15% 40%, rgba(255,200,120,0.3), transparent),
+      radial-gradient(2px 2px at 60% 30%, rgba(255,100,60,0.35), transparent),
+      radial-gradient(1.5px 1.5px at 90% 45%, rgba(255,140,70,0.3), transparent);
+    background-size: 100% 100%;
+    animation: floatEmbers 18s linear infinite;
+    z-index: 1;
+  }
+
+  @keyframes floatEmbers {
+    0% { transform: translateY(0) scale(1); opacity: 0.7; }
+    50% { opacity: 1; }
+    100% { transform: translateY(-40px) scale(1.05); opacity: 0.5; }
+  }
+
+  h1, .subtitle, .game-layout, #prestigeOverlay, #minigameOverlay, #statsOverlay, #houseOverlay {
+    position: relative;
+    z-index: 2;
+  }
+
+  h1 {
+    color: #ff4d4d;
+    text-shadow: 0 0 10px rgba(255,77,77,0.7), 0 0 20px rgba(255,77,77,0.4);
+    letter-spacing: 2px;
+    margin-bottom: 5px;
+    animation: titlePulse 3s ease-in-out infinite;
+  }
+  @keyframes titlePulse {
+    0%, 100% { text-shadow: 0 0 10px rgba(255,77,77,0.7), 0 0 20px rgba(255,77,77,0.4); }
+    50% { text-shadow: 0 0 15px rgba(255,77,77,1), 0 0 35px rgba(255,77,77,0.7); }
+  }
+
+  .subtitle { color: #888; font-size: 14px; margin-bottom: 20px; }
+
+  .game-layout { display: flex; justify-content: center; align-items: flex-start; gap: 40px; max-width: 1300px; margin: 0 auto; }
+  .left-panel { flex: 1; max-width: 450px; display: flex; flex-direction: column; align-items: center; }
+  .right-panel { flex: 1; max-width: 900px; text-align: left; }
+
+  .shops-columns { display: flex; gap: 25px; align-items: flex-start; }
+  .shop-base { flex: 1.4; min-width: 0; }
+  .shop-elite { flex: 1; min-width: 0; }
+  .shop-elite .item .info { padding-right: 5px; }
+
+  #victimWrap { width: 100%; max-width: 560px; height: auto; aspect-ratio: 1 / 1.15; margin: 10px auto; position: relative; }
+  #victimWrap svg { width: 100%; height: 100%; display: block; transition: filter 0.1s, transform 0.15s; }
+  #victimWrap.hit svg { animation: shake 0.18s; }
+  #victimWrap.hit svg path, #victimWrap.hit svg circle, #victimWrap.hit svg rect, #victimWrap.hit svg ellipse { fill: #ff4d4d !important; }
+  @keyframes shake {
+    0% { transform: translate(0,0) rotate(0deg); }
+    25% { transform: translate(-4px, 2px) rotate(-3deg); }
+    50% { transform: translate(4px, -2px) rotate(3deg); }
+    75% { transform: translate(-2px, 1px) rotate(-2deg); }
+    100% { transform: translate(0,0) rotate(0deg); }
+  }
+
+  .victim-spawn svg { animation: spawnIn 0.4s ease-out; }
+  @keyframes spawnIn {
+    0% { transform: scale(0.8) translateY(10px); opacity: 0; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+  }
+
+  #victimName { font-size: 18px; color: #ffd700; margin-top: 5px; font-weight: bold; transition: color 0.2s; }
+  #victimDesc { font-size: 12px; color: #999; margin-bottom: 4px; }
+  #victimTimerBar { width: 80%; max-width: 300px; height: 10px; background: #333; border-radius: 5px; margin: 8px auto; overflow: hidden; }
+  #victimTimerFill { height: 100%; background: #ff4d4d; width: 100%; transition: width 0.1s linear; }
+  #victimTimerFill.low { animation: timerPulse 0.5s infinite; }
+  @keyframes timerPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  #score { font-size: 52px; color: #ffd700; text-shadow: 0 0 15px rgba(255,215,0,0.6); margin: 10px 0; transition: transform 0.1s, color 0.1s; }
+  #score.pop { transform: scale(1.15); color: #fff; text-shadow: 0 0 25px rgba(255,255,255,0.9); }
+
+  #clickBtn {
+    font-size: 22px; padding: 22px 50px; border-radius: 14px; border: 3px solid #ff4d4d;
+    background: linear-gradient(145deg, #2a0000, #450000); color: #ffd700; cursor: pointer;
+    font-weight: bold; text-transform: uppercase; letter-spacing: 2px;
+    box-shadow: 0 0 20px rgba(255,77,77,0.4); transition: all 0.08s;
+  }
+  #clickBtn:active { transform: scale(0.92); box-shadow: 0 0 35px rgba(255,77,77,0.9); }
+  #clickBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+  #clickBtn.pulse { animation: btnPulse 0.2s; }
+  @keyframes btnPulse {
+    0% { box-shadow: 0 0 20px rgba(255,77,77,0.4); }
+    50% { box-shadow: 0 0 50px rgba(255,77,77,1); }
+    100% { box-shadow: 0 0 20px rgba(255,77,77,0.4); }
+  }
+
+  .shop { margin: 0; }
+  .shop h3 { text-align: center; color: #ff4d4d; letter-spacing: 2px; margin-top: 0; }
+  .item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #1e1e1e; border: 1px solid #333; border-radius: 10px;
+    padding: 10px 15px; margin: 8px 0; transition: all 0.2s;
+  }
+  .item:hover { border-color: #ff4d4d; }
+  .item .info { flex: 1; padding-right: 10px; }
+  .item .name { font-weight: bold; color: #fff; }
+  .item .desc { font-size: 12px; color: #999; }
+  .item .count { font-size: 12px; color: #ffd700; }
+  .buy { padding: 8px 16px; border-radius: 8px; border: none; background: #ff4d4d; color: #fff; font-weight: bold; cursor: pointer; min-width: 100px; transition: all 0.15s; }
+  .buy:disabled { background: #444; cursor: not-allowed; }
+  .buy:active { transform: scale(0.95); }
+  .buy.bought { animation: buyFlash 0.3s; }
+  @keyframes buyFlash {
+    0% { background: #ffd700; transform: scale(1); }
+    50% { background: #fff; transform: scale(1.15); }
+    100% { background: #ff4d4d; transform: scale(1); }
+  }
+  .item.locked { opacity: 0.5; filter: grayscale(100%); }
+  .item.locked .buy { background: #333; }
+  .item.elite { border-color: #ffd700; background: #1a1500; }
+  .item.elite:hover { border-color: #ffd700; }
+  .item.elite .name { color: #ffd700; }
+  .item.elite .buy { background: #b8860b; }
+  .item.elite .buy:hover:not(:disabled) { background: #daa520; }
+
+  #log { width: 100%; margin: 15px 0 0 0; text-align: left; font-size: 13px; color: #aaa; min-height: 40px; }
+  #log div { animation: fadeIn 0.3s; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; } }
+
+  .stat-line { font-size: 14px; color: #ccc; margin: 4px 0; }
+  .stat-line span { color: #ffd700; }
+
+  .elite-hint { text-align: center; font-size: 11px; color: #ffd700; margin-bottom: 5px; }
+
+  #prestigeOverlay, #minigameOverlay, #statsOverlay, #houseOverlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+    display: none; align-items: center; justify-content: center; z-index: 1000;
+  }
+  #prestigeOverlay.active, #minigameOverlay.active, #statsOverlay.active, #houseOverlay.active { display: flex; }
+
+  .prestige-box { background: #1a1a1a; border: 2px solid #ffd700; border-radius: 16px; padding: 25px; max-width: 600px; width: 90%; text-align: center; }
+  .prestige-box h2 { color: #ffd700; margin-top: 0; }
+  .roulette { font-size: 64px; height: 90px; line-height: 90px; margin: 10px 0; color: #ffd700; text-shadow: 0 0 20px rgba(255,215,0,0.8); }
+  .bonus-cards { display: flex; gap: 12px; justify-content: center; margin-top: 15px; flex-wrap: wrap; }
+  .bonus-card { background: #222; border: 2px solid #555; border-radius: 12px; padding: 15px; width: 160px; cursor: pointer; transition: all 0.15s; }
+  .bonus-card:hover { border-color: #ffd700; transform: translateY(-4px); }
+  .bonus-card .icon { font-size: 36px; }
+  .bonus-card .bname { color: #ffd700; font-weight: bold; margin: 6px 0; }
+  .bonus-card .bdesc { font-size: 11px; color: #aaa; }
+
+  .active-bonuses { margin-top: 10px; font-size: 12px; color: #ffd700; }
+
+  .floating-money {
+    position: fixed;
+    pointer-events: none;
+    font-weight: bold;
+    color: #ffd700;
+    text-shadow: 0 0 8px rgba(255,215,0,0.9);
+    font-size: 20px;
+    animation: floatUp 0.8s ease-out forwards;
+    z-index: 500;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(0, 0) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.7); }
+  }
+
+  .screen-flash {
+    position: fixed; inset: 0; pointer-events: none; z-index: 400;
+    background: rgba(80,255,80,0.15);
+    animation: flashAnim 0.3s ease-out forwards;
+  }
+  @keyframes flashAnim {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  .money-bag {
+    position: fixed;
+    font-size: 56px;
+    cursor: pointer;
+    z-index: 800;
+    filter: drop-shadow(0 0 12px rgba(255,215,0,0.9));
+    animation: bagPop 0.3s ease-out, bagPulse 1s infinite alternate;
+    transition: transform 0.1s;
+    user-select: none;
+  }
+  .money-bag:hover { transform: scale(1.15); }
+  .money-bag:active { transform: scale(0.9); }
+  @keyframes bagPop {
+    0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+  @keyframes bagPulse {
+    0% { filter: drop-shadow(0 0 12px rgba(255,215,0,0.9)); }
+    100% { filter: drop-shadow(0 0 25px rgba(255,255,0,1)); }
+  }
+
+  .money-case {
+    position: fixed;
+    font-size: 64px;
+    cursor: pointer;
+    z-index: 900;
+    filter: drop-shadow(0 0 18px rgba(255,215,0,1));
+    animation: casePop 0.4s ease-out, casePulse 0.8s infinite alternate;
+    user-select: none;
+  }
+  .money-case:hover { transform: scale(1.1); }
+  .money-case:active { transform: scale(0.9); }
+  @keyframes casePop {
+    0% { transform: scale(0) rotate(-45deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+  }
+  @keyframes casePulse {
+    0% { filter: drop-shadow(0 0 18px rgba(255,215,0,1)); }
+    100% { filter: drop-shadow(0 0 35px rgba(255,255,255,1)); }
+  }
+
+  .minigame-box {
+    background: #1a1a1a; border: 2px solid #ffd700; border-radius: 16px;
+    padding: 25px; width: 90%; max-width: 500px; text-align: center;
+    position: relative;
+  }
+  .minigame-box h2 { color: #ffd700; margin-top: 0; }
+  .minigame-timer { font-size: 20px; color: #ff4d4d; margin-bottom: 10px; }
+  .minigame-area {
+    position: relative; width: 100%; height: 280px; background: #111;
+    border: 1px solid #333; border-radius: 10px; overflow: hidden;
+  }
+  .minigame-coin {
+    position: absolute; width: 60px; height: 60px; background: #ffd700;
+    border-radius: 50%; cursor: pointer; display: flex; align-items: center;
+    justify-content: center; font-size: 30px; color: #111; font-weight: bold;
+    box-shadow: 0 0 15px rgba(255,215,0,0.8); transition: transform 0.1s;
+  }
+  .minigame-coin:hover { transform: scale(1.1); }
+  .minigame-coin:active { transform: scale(0.85); }
+  .minigame-coin.caught {
+    background: #3a8c5a; pointer-events: none;
+    animation: coinCaught 0.3s forwards;
+  }
+  @keyframes coinCaught {
+    0% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(1.5); opacity: 0; }
+  }
+
+  .stats-box {
+    background: #1a1a1a; border: 2px solid #4ecdc4; border-radius: 16px;
+    padding: 25px; max-width: 600px; width: 90%; text-align: left;
+    max-height: 85vh; overflow-y: auto;
+  }
+  .stats-box h2 { color: #4ecdc4; margin-top: 0; text-align: center; }
+  .stats-content { font-size: 14px; line-height: 1.7; color: #ddd; }
+  .stats-content .stat-row {
+    display: flex; justify-content: space-between;
+    border-bottom: 1px solid #333; padding: 4px 0;
+  }
+  .stats-content .stat-row span:last-child { color: #ffd700; font-weight: bold; }
+  .stats-content .stat-header {
+    color: #4ecdc4; font-weight: bold; margin-top: 12px; margin-bottom: 4px;
+    text-transform: uppercase; letter-spacing: 1px; font-size: 12px;
+  }
+
+  .top-btn {
+    padding: 6px 12px;
+    background: #2a2a2a;
+    color: #ffd700;
+    border: 1px solid #4ecdc4;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'Courier New', monospace;
+    line-height: 1.2;
+    height: 32px;
+    white-space: nowrap;
+    box-sizing: border-box;
+    transition: all 0.15s;
+  }
+  .top-btn:hover:not(:disabled) {
+    background: #383838;
+    border-color: #ffd700;
+  }
+  .top-btn:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+  .top-btn:disabled {
+    background: #222;
+    color: #777;
+    border-color: #444;
+    cursor: not-allowed;
+  }
+
+  #hintBar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(18, 18, 18, 0.92);
+    border-top: 1px solid #4ecdc4;
+    padding: 10px 20px;
+    text-align: center;
+    font-size: 14px;
+    color: #ffd700;
+    z-index: 950;
+    display: none;
+    transition: opacity 0.3s;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.6);
+    font-family: 'Courier New', monospace;
+  }
+  #hintBar.visible { display: block; }
+  #hintText { opacity: 1; transition: opacity 0.4s ease; }
+  #hintText.fade-out { opacity: 0; }
+
+  #houseOverlay {
+    z-index: 1050;
+    background: rgba(0,0,0,0.92);
+  }
+  .house-box {
+    background: #1a1a1a;
+    border: 2px solid #ffd700;
+    border-radius: 18px;
+    padding: 24px;
+    max-width: 1600px;
+    width: 98vw;
+    max-height: 94vh;
+    overflow-y: auto;
+    text-align: left;
+    box-shadow: 0 0 60px rgba(255,215,0,0.15);
+  }
+  .house-box h2 {
+    color: #ffd700;
+    text-align: center;
+    margin-top: 0;
+    letter-spacing: 3px;
+    font-size: 26px;
+  }
+  .house-content {
+    display: flex;
+    gap: 26px;
+    align-items: stretch;
+  }
+  .house-scene {
+    flex: 1.25;
+    min-width: 0;
+    background: #0d0d0d;
+    border: 1px solid #333;
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    min-height: 620px;
+  }
+  #houseScene {
+    width: 100%;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 540px;
+  }
+  #houseScene svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 10px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.8);
+  }
+  .house-caption {
+    font-size: 14px;
+    color: #bbb;
+    margin-top: 10px;
+    text-align: center;
+    min-height: 20px;
+  }
+  .house-shop {
+    flex: 1;
+    min-width: 0;
+    max-height: 700px;
+    overflow-y: auto;
+    padding-right: 8px;
+  }
+  .house-shop h4 {
+    color: #4ecdc4;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-size: 13px;
+    margin: 14px 0 6px 0;
+    border-bottom: 1px solid #2a4a4a;
+    padding-bottom: 4px;
+  }
+  .house-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #1e1e1e;
+    border: 1px solid #333;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin: 7px 0;
+    transition: all 0.15s;
+  }
+  .house-item:hover { border-color: #ffd700; }
+  .house-item .hinfo { flex: 1; padding-right: 12px; }
+  .house-item .hname { font-weight: bold; color: #fff; font-size: 14px; }
+  .house-item .hdesc { font-size: 12px; color: #999; margin-top: 2px; }
+  .house-item .hbuy {
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: none;
+    background: #ff4d4d;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 13px;
+    white-space: nowrap;
+    min-width: 100px;
+    font-family: 'Courier New', monospace;
+    transition: all 0.15s;
+  }
+  .house-item .hbuy:disabled { background: #444; cursor: not-allowed; color: #888; }
+  .house-item .hbuy.owned { background: #3a8c5a; cursor: default; color: #c8ffd8; }
+  .house-item .hbuy:active:not(:disabled) { transform: scale(0.95); }
+  .house-item.locked { opacity: 0.45; filter: grayscale(100%); }
+  .house-item.bought-item { border-color: #4ecdc4; background: #122020; }
+  .house-close-btn {
+    display: block;
+    margin: 18px auto 0 auto;
+    padding: 12px 28px;
+    background: #ff4d4d;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    font-family: 'Courier New', monospace;
+    font-size: 14px;
+  }
+
+  @media (max-width: 900px) {
+    .house-content { flex-direction: column; }
+    #houseScene { min-height: 300px; }
+    .house-shop { max-height: 400px; width: 100%; }
+  }
+    @media (max-width: 900px) {
+    body {
+      padding: 12px 12px 70px 12px;
+    }
+
+    h1 {
+      font-size: 28px;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+
+    .game-layout {
+      flex-direction: column;
+      gap: 18px;
+      max-width: 100%;
+      padding: 0;
+    }
+
+    .left-panel,
+    .right-panel {
+      flex: none;
+      max-width: 100%;
+      width: 100%;
+    }
+
+    #victimWrap {
+      max-width: 260px;
+      margin: 0 auto 6px auto;
+    }
+
+    #score {
+      font-size: 36px;
+      margin: 6px 0;
+    }
+
+    #clickBtn {
+      font-size: 18px;
+      padding: 16px 28px;
+      width: 100%;
+      max-width: 320px;
+    }
+
+    .stat-line {
+      font-size: 12px;
+    }
+
+    .shops-columns {
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .shop-base,
+    .shop-elite {
+      flex: none;
+      width: 100%;
+    }
+
+    .item {
+      padding: 8px 10px;
+    }
+
+    .item .name {
+      font-size: 13px;
+    }
+
+    .item .desc {
+      font-size: 11px;
+    }
+
+    .buy {
+      min-width: 80px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .top-btn {
+      font-size: 12px;
+      padding: 5px 10px;
+      height: 30px;
+    }
+
+    .house-box {
+      padding: 14px;
+      width: 98vw;
+    }
+
+    .house-content {
+      flex-direction: column;
+    }
+
+    #houseScene {
+      min-height: 260px;
+    }
+
+    .house-shop {
+      max-height: 360px;
+      width: 100%;
+    }
+
+    .house-item .hbuy {
+      min-width: 80px;
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+
+    #hintBar {
+      font-size: 12px;
+      padding: 8px 12px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<h1>ВЫШИБАЛА</h1>
+<div class="subtitle">Отжимаем бабки у терпил. Не зевай.</div>
+
+<div class="game-layout">
+  <div class="left-panel">
+    <div id="victimWrap"></div>
+
+    <div id="victimName">Обычный терпила</div>
+    <div id="victimDesc"></div>
+    <div id="victimTimerBar" style="display:none;"><div id="victimTimerFill"></div></div>
+
+    <div id="score">0 ₽</div>
+    <button id="clickBtn">ОТЖАТЬ БАБКИ</button>
+
+    <div class="stat-line">Сила отжима: <span id="clickPowerStat">1</span> ₽ | Доход с братвы: <span id="autoStat">0</span> ₽/сек</div>
+    <div class="active-bonuses" id="bonusList"></div>
+
+    <div id="log"></div>
+  </div>
+
+  <div class="right-panel">
+    <div class="shops-columns">
+      <div class="shop shop-base">
+        <div style="text-align:center; margin-bottom: 12px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <button id="toggleAllBtn" class="top-btn" style="display:none;">
+            Показать все улучшения
+          </button>
+          <button id="prestigeBtn" class="top-btn" style="display:none;">
+            Фарм ауры
+          </button>
+          <button id="statsBtn" class="top-btn" style="display:none;">
+            Учёт
+          </button>
+          <button id="houseBtn" class="top-btn" style="display:none;">
+            🏠 Хата
+          </button>
+        </div>
+        <div id="prestigeHint" style="text-align:center; font-size:12px; color:#888; margin-bottom: 8px;"></div>
+        <h3>БРИГАДА И УЛУЧШЕНИЯ</h3>
+        <div id="shopList"></div>
+      </div>
+
+      <div class="shop shop-elite" id="eliteSection" style="display:none;">
+        <h3>ЭЛИТА</h3>
+        <div class="elite-hint">Открывается за достижения</div>
+        <div id="eliteList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="prestigeOverlay">
+  <div class="prestige-box">
+    <h2>ВЫБЕРИ БОНУС</h2>
+    <div class="roulette" id="rouletteDisplay">🎰</div>
+    <div id="bonusCards" class="bonus-cards"></div>
+  </div>
+</div>
+<div id="minigameOverlay">
+  <div class="minigame-box">
+    <h2>ПОЙМАЙ 3 МОНЕТЫ!</h2>
+    <div class="minigame-timer" id="minigameTimer">6.0 сек</div>
+    <div class="minigame-area" id="minigameArea"></div>
+  </div>
+</div>
+<div id="statsOverlay">
+  <div class="stats-box">
+    <h2>📊 УЧЁТ БРИГАДЫ</h2>
+    <div id="statsContent" class="stats-content"></div>
+    <button id="statsCloseBtn" style="margin-top:15px; padding:10px 20px; background:#ff4d4d; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:bold;">Закрыть</button>
+  </div>
+</div>
+<div id="houseOverlay">
+  <div class="house-box">
+    <h2>🏠 ХАТА ВЫШИБАЛЫ</h2>
+    <div class="house-content">
+      <div class="house-scene">
+        <div id="houseScene"></div>
+        <div class="house-caption" id="houseCaption">Будка у забора. Из грязи в князи.</div>
+      </div>
+      <div class="house-shop" id="houseShop"></div>
+    </div>
+    <button id="houseCloseBtn" class="house-close-btn">Закрыть</button>
+  </div>
+</div>
+
+<div id="hintBar">
+  <span id="hintText"></span>
+</div>
+
+<script>
+let ysdk = null;
+let player = null;
+let cloudAvailable = false;
+
+let score = 0;
+let clickPower = 1;
+let autoPerSec = 0;
+let owned = {};
+let ownedElite = {};
+let logs = [];
+let audioCtx = null;
+let showAll = false;
+let prestigeCount = 0;
+let activeBonuses = {};
+let ownedHouse = {};
+
+const victimTypes = [
+  { id: 'normal', name: 'Обычный терпила',  color: '#5a6b8c', capColor: '#2e3a59', time: 15, moneyMult: 1.0, clickMult: 1.0, autoMult: 1.0, autoInterval: 1000, weight: 100 },
+  { id: 'red',    name: 'Толстяк',  color: '#8c3a3a', capColor: '#5a1e1e', time: 50, moneyMult: 1.5, clickMult: 1.0, autoMult: 1.0, autoInterval: 1150, weight: 30 },
+  { id: 'green',  name: 'Шустрый',  color: '#3a8c5a', capColor: '#1e5a2e', time: 14, moneyMult: 2.0, clickMult: 1.0, autoMult: 1.0, autoInterval: 1000, weight: 25 },
+  { id: 'blue',   name: 'Нервный',  color: '#3a4a8c', capColor: '#1e2a5a', time: 24, moneyMult: 0.75, clickMult: 1.0, autoMult: 1.2, autoInterval: 800, weight: 20 },
+  { id: 'purple', name: 'Блатной',  color: '#6b3a8c', capColor: '#3e1e5a', time: 36, moneyMult: 1.0, clickMult: 1.4, autoMult: 0.8, autoInterval: 1000, weight: 15 },
+  { id: 'gold',   name: 'Мажор',    color: '#c9a227', capColor: '#8c6e10', time: 10, moneyMult: 3.0, clickMult: 1.0, autoMult: 1.0, autoInterval: 1000, weight: 5 },
+];
+
+const victimSVGs = {
+  normal: `<svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
+    <rect x="72" y="180" width="20" height="30" rx="6" fill="#3a4a6b"/>
+    <rect x="108" y="180" width="20" height="30" rx="6" fill="#3a4a6b"/>
+    <rect x="68" y="203" width="28" height="12" rx="6" fill="#111"/>
+    <rect x="104" y="203" width="28" height="12" rx="6" fill="#111"/>
+    <path d="M70 207 H94" stroke="#444" stroke-width="2"/>
+    <path d="M106 207 H130" stroke="#444" stroke-width="2"/>
+    <rect x="56" y="120" width="88" height="68" rx="16" fill="#5a6b8c"/>
+    <path d="M78 120 L100 134 L122 120 Z" fill="#3a4a6b"/>
+    <path d="M100 134 V188" stroke="#2a3650" stroke-width="3"/>
+    <rect x="66" y="152" width="22" height="14" rx="3" fill="#3a4a6b"/>
+    <rect x="112" y="152" width="22" height="14" rx="3" fill="#3a4a6b"/>
+    <path d="M58 130 Q75 124 90 128" stroke="#2a3650" stroke-width="2" fill="none"/>
+    <path d="M142 130 Q125 124 110 128" stroke="#2a3650" stroke-width="2" fill="none"/>
+    <rect x="38" y="126" width="18" height="52" rx="9" fill="#5a6b8c"/>
+    <rect x="144" y="126" width="18" height="52" rx="9" fill="#5a6b8c"/>
+    <rect x="38" y="166" width="18" height="8" rx="3" fill="#3a4a6b"/>
+    <rect x="144" y="166" width="18" height="8" rx="3" fill="#3a4a6b"/>
+    <circle cx="47" cy="180" r="9" fill="#f1c27d"/>
+    <circle cx="153" cy="180" r="9" fill="#f1c27d"/>
+    <circle cx="62" cy="88" r="8" fill="#f1c27d"/>
+    <circle cx="138" cy="88" r="8" fill="#f1c27d"/>
+    <circle cx="100" cy="85" r="40" fill="#f1c27d"/>
+    <circle cx="86" cy="95" r="4" fill="#222"/>
+    <circle cx="114" cy="95" r="4" fill="#222"/>
+    <rect x="75" y="86" width="22" height="17" rx="4" fill="none" stroke="#111" stroke-width="2"/>
+    <rect x="103" y="86" width="22" height="17" rx="4" fill="none" stroke="#111" stroke-width="2"/>
+    <path d="M97 94 H103" stroke="#111" stroke-width="2"/>
+    <path d="M86 112 Q100 104 114 112" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <ellipse cx="114" cy="100" rx="8" ry="5" fill="#8a6a5a" opacity="0.45"/>
+    <path d="M58 76 A42 42 0 0 1 142 76 Z" fill="#2e3a59"/>
+    <rect x="48" y="72" width="104" height="12" rx="6" fill="#1e2740"/>
+    <circle cx="100" cy="58" r="6" fill="#1e2740" opacity="0.6"/>
+  </svg>`,
+
+  red: `<svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
+    <rect x="66" y="180" width="24" height="30" rx="8" fill="#4a3030"/>
+    <rect x="110" y="180" width="24" height="30" rx="8" fill="#4a3030"/>
+    <rect x="60" y="203" width="34" height="14" rx="7" fill="#111"/>
+    <rect x="106" y="203" width="34" height="14" rx="7" fill="#111"/>
+    <ellipse cx="100" cy="160" rx="52" ry="42" fill="#8c3a3a"/>
+    <path d="M76 128 Q100 140 124 128" stroke="#5a1e1e" stroke-width="4" fill="none"/>
+    <path d="M85 142 L85 175 M115 142 L115 175" stroke="#5a1e1e" stroke-width="3"/>
+    <circle cx="70" cy="165" r="6" fill="#ffd700"/>
+    <circle cx="82" cy="170" r="6" fill="#ffd700"/>
+    <circle cx="94" cy="175" r="6" fill="#ffd700"/>
+    <circle cx="106" cy="175" r="6" fill="#ffd700"/>
+    <circle cx="118" cy="170" r="6" fill="#ffd700"/>
+    <circle cx="130" cy="165" r="6" fill="#ffd700"/>
+    <path d="M52 130 Q40 140 42 162" stroke="#8c3a3a" stroke-width="20" stroke-linecap="round" fill="none"/>
+    <path d="M148 130 Q160 140 158 162" stroke="#8c3a3a" stroke-width="20" stroke-linecap="round" fill="none"/>
+    <circle cx="40" cy="170" r="11" fill="#f1c27d"/>
+    <circle cx="160" cy="170" r="11" fill="#f1c27d"/>
+    <circle cx="62" cy="88" r="8" fill="#f1c27d"/>
+    <circle cx="138" cy="88" r="8" fill="#f1c27d"/>
+    <circle cx="100" cy="85" r="42" fill="#f1c27d"/>
+    <circle cx="86" cy="90" r="4" fill="#222"/>
+    <circle cx="114" cy="90" r="4" fill="#222"/>
+    <path d="M76 80 Q86 76 96 80" stroke="#222" stroke-width="2.5" fill="none"/>
+    <path d="M104 80 Q114 76 124 80" stroke="#222" stroke-width="2.5" fill="none"/>
+    <path d="M88 112 Q100 106 112 112" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="72" y="68" width="56" height="14" rx="7" fill="#3a1414"/>
+    <path d="M70 76 H130" stroke="#222" stroke-width="2"/>
+  </svg>`,
+
+  green: `<svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
+    <rect x="74" y="175" width="18" height="35" rx="6" fill="#2a4a3a"/>
+    <rect x="108" y="175" width="18" height="35" rx="6" fill="#2a4a3a"/>
+    <rect x="70" y="203" width="26" height="12" rx="6" fill="#e0e0e0"/>
+    <rect x="104" y="203" width="26" height="12" rx="6" fill="#e0e0e0"/>
+    <path d="M72 207 H92 M106 207 H126" stroke="#3a8c5a" stroke-width="3"/>
+    <rect x="60" y="118" width="80" height="62" rx="14" fill="#3a8c5a"/>
+    <path d="M100 118 V180" stroke="#1e5a2e" stroke-width="3"/>
+    <path d="M60 130 H140" stroke="#1e5a2e" stroke-width="4"/>
+    <text x="76" y="148" font-size="12" fill="#fff" font-weight="bold">01</text>
+    <rect x="34" y="126" width="20" height="46" rx="10" fill="#3a8c5a"/>
+    <rect x="146" y="126" width="20" height="46" rx="10" fill="#3a8c5a"/>
+    <circle cx="44" cy="176" r="9" fill="#f1c27d"/>
+    <circle cx="156" cy="176" r="9" fill="#f1c27d"/>
+    <circle cx="62" cy="88" r="8" fill="#f1c27d"/>
+    <circle cx="138" cy="88" r="8" fill="#f1c27d"/>
+    <circle cx="100" cy="85" r="38" fill="#f1c27d"/>
+    <path d="M62 78 Q100 54 138 78 Z" fill="#1e5a2e"/>
+    <path d="M60 78 Q100 70 140 78" stroke="#1e5a2e" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <circle cx="86" cy="96" r="4" fill="#222"/>
+    <circle cx="114" cy="96" r="4" fill="#222"/>
+    <path d="M90 112 Q100 118 110 112" stroke="#222" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M84 116 L88 120 M116 116 L112 120" stroke="#222" stroke-width="2"/>
+  </svg>`,
+
+  blue: `<svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
+    <rect x="74" y="180" width="18" height="30" rx="6" fill="#1e2a5a"/>
+    <rect x="108" y="180" width="18" height="30" rx="6" fill="#1e2a5a"/>
+    <rect x="70" y="203" width="26" height="12" rx="6" fill="#111"/>
+    <rect x="104" y="203" width="26" height="12" rx="6" fill="#111"/>
+    <rect x="58" y="120" width="84" height="64" rx="14" fill="#3a4a8c"/>
+    <path d="M78 120 L100 134 L122 120" fill="#1e2a5a"/>
+    <path d="M100 134 V184" stroke="#1e2a5a" stroke-width="3"/>
+    <rect x="36" y="124" width="18" height="50" rx="9" fill="#3a4a8c"/>
+    <rect x="146" y="124" width="18" height="50" rx="9" fill="#3a4a8c"/>
+    <circle cx="45" cy="178" r="9" fill="#f1c27d"/>
+    <rect x="140" y="170" width="30" height="20" rx="4" fill="#111"/>
+    <rect x="143" y="173" width="24" height="14" rx="2" fill="#4ecdc4"/>
+    <circle cx="62" cy="88" r="8" fill="#f1c27d"/>
+    <circle cx="138" cy="88" r="8" fill="#f1c27d"/>
+    <circle cx="100" cy="85" r="38" fill="#f1c27d"/>
+    <path d="M62 70 L72 58 L82 68 L92 56 L102 68 L112 56 L122 68 L132 58 L138 70 Z" fill="#1e2a5a"/>
+    <circle cx="86" cy="94" r="5" fill="#fff"/>
+    <circle cx="86" cy="94" r="2.5" fill="#222"/>
+    <circle cx="114" cy="94" r="5" fill="#fff"/>
+    <circle cx="114" cy="94" r="2.5" fill="#222"/>
+    <path d="M78 82 L92 86 M122 82 L108 86" stroke="#222" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="100" cy="112" rx="10" ry="6" fill="#222"/>
+  </svg>`,
+
+  purple: `<svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
+    <rect x="72" y="180" width="20" height="30" rx="6" fill="#2a1a3a"/>
+    <rect x="108" y="180" width="20" height="30" rx="6" fill="#2a1a3a"/>
+    <path d="M68 203 H96 L94 215 H68 Z" fill="#111"/>
+    <path d="M104 203 H132 L132 215 H106 Z" fill="#111"/>
+    <path d="M70 204 L96 204" stroke="#ffd700" stroke-width="2"/>
+    <path d="M104 204 L130 204" stroke="#ffd700" stroke-width="2"/>
+    <rect x="56" y="118" width="88" height="68" rx="12" fill="#6b3a8c"/>
+    <path d="M78 118 L100 132 L122 118" fill="#3e1e5a"/>
+    <circle cx="100" cy="140" r="4" fill="#ffd700"/>
+    <circle cx="100" cy="152" r="4" fill="#ffd700"/>
+    <circle cx="100" cy="164" r="4" fill="#ffd700"/>
+    <path d="M56 134 H144" stroke="#3e1e5a" stroke-width="3"/>
+    <rect x="34" y="124" width="20" height="52" rx="10" fill="#6b3a8c"/>
+    <rect x="146" y="124" width="20" height="52" rx="10" fill="#6b3a8c"/>
+    <circle cx="44" cy="180" r="10" fill="#f1c27d"/>
+    <circle cx="156" cy="180" r="10" fill="#f1c27d"/>
+    <circle cx="62" cy="90" r="8" fill="#f1c27d"/>
+    <circle cx="138" cy="90" r="8" fill="#f1c27d"/>
+    <circle cx="100" cy="88" r="40" fill="#f1c27d"/>
+    <ellipse cx="100" cy="56" rx="52" ry="10" fill="#1a0f2a"/>
+    <rect x="72" y="44" width="56" height="14" rx="4" fill="#1a0f2a"/>
+    <path d="M80 58 Q100 66 120 58" stroke="#ffd700" stroke-width="2" fill="none"/>
+    <rect x="74" y="82" width="24" height="16" rx="4" fill="#111" opacity="0.85"/>
+    <rect x="102" y="82" width="24" height="16" rx="4" fill="#111" opacity="0.85"/>
+    <path d="M98 90 H102" stroke="#111" stroke-width="2"/>
+    <path d="M88 112 Q100 108 112 112" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="130" cy="104" r="5" fill="#ffd700"/>
+  </svg>`,
+
+  gold: `<svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg">
+    <rect x="74" y="182" width="18" height="28" rx="5" fill="#222"/>
+    <rect x="108" y="182" width="18" height="28" rx="5" fill="#222"/>
+    <rect x="68" y="203" width="30" height="12" rx="6" fill="#ffd700"/>
+    <rect x="102" y="203" width="30" height="12" rx="6" fill="#ffd700"/>
+    <rect x="58" y="120" width="84" height="64" rx="14" fill="#c9a227"/>
+    <path d="M78 120 L100 134 L122 120" fill="#8c6e10"/>
+    <path d="M100 134 V184" stroke="#8c6e10" stroke-width="3"/>
+    <circle cx="100" cy="144" r="5" fill="#fff"/>
+    <circle cx="100" cy="156" r="5" fill="#fff"/>
+    <circle cx="100" cy="168" r="5" fill="#fff"/>
+    <path d="M56 134 H144" stroke="#8c6e10" stroke-width="3"/>
+    <rect x="36" y="124" width="20" height="52" rx="10" fill="#c9a227"/>
+    <rect x="144" y="124" width="20" height="52" rx="10" fill="#c9a227"/>
+    <circle cx="46" cy="180" r="10" fill="#f1c27d"/>
+    <circle cx="154" cy="180" r="10" fill="#f1c27d"/>
+    <circle cx="62" cy="88" r="8" fill="#f1c27d"/>
+    <circle cx="138" cy="88" r="8" fill="#f1c27d"/>
+    <circle cx="100" cy="86" r="40" fill="#f1c27d"/>
+    <path d="M64 68 L70 44 H130 L136 68 Z" fill="#1a1a1a"/>
+    <path d="M64 68 H136" stroke="#ffd700" stroke-width="3"/>
+    <circle cx="86" cy="96" r="4" fill="#222"/>
+    <circle cx="120" cy="96" r="10" fill="none" stroke="#ffd700" stroke-width="2"/>
+    <circle cx="120" cy="96" r="4" fill="#222"/>
+    <path d="M88 112 Q100 106 112 112" stroke="#222" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M124 126 Q132 130 128 138" stroke="#ffd700" stroke-width="2" fill="none"/>
+  </svg>`
+};
+
+const houseCatalog = [
+  { id: 'house_budka',   group: 'dom', name: 'Будка',            desc: 'Тут живёт вышибала. Пока что.',            cost: 0,         icon: '🏚️', chain: 0 },
+  { id: 'house_wagon',   group: 'dom', name: 'Вагончик',         desc: 'Уже не будка, но ещё не дом.',             cost: 15000,     icon: '🚃', chain: 1 },
+  { id: 'house_izba',    group: 'dom', name: 'Сруб',             desc: 'Пахнет деревом и стабильностью.',          cost: 90000,     icon: '🪵', chain: 2 },
+  { id: 'house_small',   group: 'dom', name: 'Малый дом',        desc: 'Крыша не течёт, уже праздник.',            cost: 500000,    icon: '🏠', chain: 3 },
+  { id: 'house_brick',   group: 'dom', name: 'Кирпичный дом',    desc: 'Солидно. Соседи уважают.',                 cost: 3000000,   icon: '🏠', chain: 4 },
+  { id: 'house_two',     group: 'dom', name: 'Двухэтажный дом',  desc: 'Второй этаж — для понтов.',                cost: 15000000,  icon: '🏘️', chain: 5 },
+  { id: 'house_mansion', group: 'dom', name: 'Особняк',          desc: 'Большой дом с колоннами.',                 cost: 80000000,  icon: '🏛️', chain: 6 },
+  { id: 'house_terem',   group: 'dom', name: 'Хоромы',           desc: 'Царские палаты, чёрт возьми.',             cost: 400000000, icon: '🏰', chain: 7 },
+  { id: 'house_chateau', group: 'dom', name: 'Шато',             desc: 'Французский замок с виноградниками.',      cost: 2000000000,icon: '🏯', chain: 8 },
+
+  { id: 'trees_bare',    group: 'dvor', name: 'Голые деревья',   desc: 'Ну хоть что-то растёт.',                   cost: 0,         icon: '🌳' },
+  { id: 'trees_normal',  group: 'dvor', name: 'Обычные деревья', desc: 'Уже не пустырь.',                           cost: 8000,      icon: '🌳' },
+  { id: 'trees_lush',    group: 'dvor', name: 'Тенистый сад',    desc: 'Кроны, тень, красота.',                     cost: 120000,    icon: '🌲' },
+  { id: 'trees_gold',    group: 'dvor', name: 'Золотые деревья', desc: 'Листья из чистого золота.',                 cost: 1200000000,icon: '🍁' },
+
+  { id: 'dog_none',      group: 'dog',  name: 'Без собаки',      desc: 'Пока охраняет только страх.',               cost: 0,         icon: '🚫' },
+  { id: 'dog_mutt',      group: 'dog',  name: 'Дворняга',        desc: 'Верный пёс, но без родословной.',           cost: 20000,     icon: '🐕' },
+  { id: 'dog_doberman',  group: 'dog',  name: 'Доберман',        desc: 'Серьёзная собака. Без вариантов.',          cost: 250000,    icon: '🐕‍🦺' },
+
+  { id: 'fence_wood',    group: 'fence',name: 'Деревянный забор',desc: 'Хлипковат, но хоть что-то.',                cost: 5000,      icon: '🪵' },
+  { id: 'fence_iron',    group: 'fence',name: 'Железный забор',  desc: 'С иголками сверху.',                        cost: 50000,     icon: '🛡️' },
+  { id: 'fence_gold',    group: 'fence',name: 'Золотые ворота',  desc: 'Понт дороже денег.',                        cost: 500000000, icon: '🚪' },
+
+  { id: 'statue_don',    group: 'decor',name: 'Статуя Дона',     desc: 'Бронзовый ты на коне.',                     cost: 100000000, icon: '🗿' },
+  { id: 'fountain',      group: 'decor',name: 'Фонтан',          desc: 'Вода, мрамор, прохлада.',                   cost: 800000,    icon: '⛲' },
+  { id: 'pool',          group: 'decor',name: 'Бассейн',         desc: 'Голубая вода и шезлонги.',                  cost: 6000000,   icon: '🏊' },
+  { id: 'greenhouse',    group: 'decor',name: 'Теплица',         desc: 'Помидоры для души.',                        cost: 30000000,  icon: '🏡' },
+  { id: 'track',         group: 'decor',name: 'Гоночный трек',   desc: 'Дрифт на заднем дворе.',                    cost: 150000000, icon: '🏎️' },
+  { id: 'helipad',       group: 'decor',name: 'Вертолётная площадка', desc: 'Вертолёт уже заказан.',               cost: 3000000000,icon: '🚁' }
+];
+
+let currentVictim = victimTypes[0];
+let victimTimeLeft = currentVictim.time;
+let totalClicks = 0;
+let totalEarned = 0;
+
+const FIRST_VICTIM_TARGET = 2000;
+let victimEarned = 0;
+let firstVictimDone = false;
+let victimSpawning = false;
+
+let stats = {
+  totalClicksAll: 0,
+  totalEarnedAll: 0,
+  crits: 0,
+  bagsCaught: 0,
+  casesCaught: 0,
+  minigameCoinsCaught: 0,
+  victimKills: {},
+  sessionStart: Date.now(),
+};
+
+const bonusList = [
+  { id: 'speed',    icon: '⚡', name: 'Скорострел',       desc: 'Автодоход тикает раз в 0.9 сек' },
+  { id: 'fat',      icon: '💸', name: 'Жирный процент',   desc: 'Все улучшения +25% денег' },
+  { id: 'fist',     icon: '👊', name: 'Крепкий кулак',    desc: '+50% к силе отжима' },
+  { id: 'market',   icon: '🏷️', name: 'Дешёвый рынок',    desc: 'Все цены −15%' },
+  { id: 'recruit',  icon: '📋', name: 'Вербовщик',        desc: 'Пороги элиты −20%' },
+  { id: 'crit',     icon: '🎯', name: 'Критический удар', desc: '+10% шанс крита, крит ×5' },
+  { id: 'oldguard', icon: '🛡️', name: 'Старая гвардия',   desc: 'Автодоход +40%, клик −20%' },
+  { id: 'huckster', icon: '🧥', name: 'Барыга',           desc: 'Элита −30% к цене' },
+];
+
+const hints = [
+  'Есть разные терпилы — у каждого свой характер и свои свойства. Присматривайся!',
+  'Элитные улучшения открываются за достижения. Нужно сильно вложиться в конкретные улучшения.',
+  '«Фарм ауры» сбросит весь прогресс, но даст мощный постоянный бонус. Выбирай с умом!',
+  'Пачка денег появляется на экране раз в полминуты. Успей кликнуть — получишь доход за 20 секунд.',
+  'Кейс с бабками выпадает раз в 5 минут. Внутри мини-игра: поймай 3 монеты и получи доход за 3 минуты.',
+  'Критический удар даёт ×5 к деньгам. Бонус «Критический удар» повышает шанс крита.',
+  'Цены на улучшения растут с каждой покупкой — выбирай, во что вкладываться.',
+  'Терпилы бывают разные: Толстяк стоит долго и даёт больше денег, Шустрый — быстро сваливает, но сыпет вдвое.',
+  'Блатной усиливает клик, но режет автодоход. Нервный — наоборот.',
+  'Мажор — редкая птица: стоит всего 10 секунд, но приносит втрое больше денег.',
+  'В разделе «Учёт» можно посмотреть всю статистику: клики, деньги, сколько терпил обул.',
+  'Элитные улучшения усиливают конкретные базовые: шестёрки, заточки, бригаду и другие.',
+  'Чем больше куплено базового улучшения, тем ближе открытие его элитной версии.',
+  'Бонусы «Фарм ауры» складываются — каждый сброс делает тебя сильнее.',
+  'Иногда терпила неожиданно отдаёт больше денег — это случайный бонус при клике.',
+  'Не забывай про «Показать все улучшения» — так видно, что ждёт впереди.',
+  'В «Хате» можно пройти путь из грязи в князи: будка → дом → особняк → шато.',
+  'Дом меняется по цепочке: сначала вагончик, потом сруб, потом кирпичный и так дальше.',
+  'Двор тоже облагораживается: деревья, забор, доберман, фонтан, бассейн, вертолётная площадка.',
+  'Чем круче хата, тем приятнее смотреть на неё после трудового дня.',
+  'Кнопка «Показать все улучшения» откроется после достаточной количества ауры.'
+];
+
+let hintIndex = 0;
+let hintInterval = null;
+
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+function playSound(type) {
+  try {
+    ensureAudio();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    if (type === 'click') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(80, now + 0.08);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.start(now); osc.stop(now + 0.09);
+    } else if (type === 'buy') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(300, now);
+      osc.frequency.exponentialRampToValueAtTime(600, now + 0.12);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.start(now); osc.stop(now + 0.16);
+    } else if (type === 'money') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1320, now + 0.1);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.start(now); osc.stop(now + 0.13);
+    } else if (type === 'steal') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(120, now);
+      osc.frequency.exponentialRampToValueAtTime(60, now + 0.2);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now); osc.stop(now + 0.23);
+    } else if (type === 'elite') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.15);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.start(now); osc.stop(now + 0.22);
+    } else if (type === 'escape') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(600, now);
+      osc.frequency.exponentialRampToValueAtTime(200, now + 0.25);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(now); osc.stop(now + 0.32);
+    } else if (type === 'bag') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(1100, now + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(1320, now + 0.16);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc.start(now); osc.stop(now + 0.27);
+    }
+  } catch(e) {}
+}
+
+const allItems = [
+  { id: 'thug',      name: 'Шестёрка',               desc: '+1 ₽/сек. Мелкий хулиган, отжимает мелочь у школы.',          cost: 25,       auto: 1,     click: 0,    emoji: '🧢' },
+  { id: 'knife',     name: 'Заточка',                desc: '+2 ₽ к силе отжима. Острая, как жизнь.',                       cost: 45,       auto: 0,     click: 2,    emoji: '🔪' },
+  { id: 'flashlight',name: 'Фонарик',                desc: '+1 ₽/сек. Чтоб в подворотне видно было, кого грабишь.',        cost: 80,       auto: 1,     click: 0,    emoji: '🔦' },
+  { id: 'phone',     name: 'Мобила',                 desc: '+2 ₽/сек. Звонилка, чтоб стрелки забивать.',                   cost: 130,      auto: 2,     click: 0,    emoji: '📱' },
+  { id: 'crew',      name: 'Бригада',                desc: '+4 ₽/сек. Трое в чёрных куртках.',                             cost: 250,      auto: 4,     click: 0,    emoji: '👥' },
+  { id: 'seeds',     name: 'Семки',                  desc: '+5 ₽/сек. Щёлкать на районе — тоже работа.',                   cost: 450,      auto: 5,     click: 0,    emoji: '🌻' },
+  { id: 'cap',       name: 'Кепка-аэродром',         desc: '+4 ₽ к силе отжима. Понт дороже денег.',                       cost: 700,      auto: 0,     click: 4,    emoji: '🧢' },
+  { id: 'tribute',   name: 'Дань с киосков',         desc: '+10 ₽/сек. Каждый день капает.',                               cost: 1200,     auto: 10,    click: 0,    emoji: '🏪' },
+  { id: 'sportik',   name: 'Нарик-спортсмен',        desc: '+12 ₽/сек. Быстрый, дёрганый, готов за дозу бегать.',           cost: 2000,     auto: 12,    click: 0,    emoji: '🏃' },
+  { id: 'taxi',      name: 'Такси-бомбила',          desc: '+18 ₽/сек. Подвозит и груз, и пассажиров.',                    cost: 3500,     auto: 18,    click: 0,    emoji: '🚕' },
+  { id: 'car',       name: 'Тонированная Приора',    desc: '+25 ₽/сек. Агрессивная и громкая.',                            cost: 7000,     auto: 25,    click: 0,    emoji: '🚗' },
+  { id: 'brass',     name: 'Кастет',                 desc: '+8 ₽ к силе отжима. Весомый аргумент.',                        cost: 5000,     auto: 0,     click: 8,    emoji: '🥊' },
+  { id: 'lombard',   name: 'Ломбард',                desc: '+45 ₽/сек. Скупаем краденое за полцены.',                       cost: 15000,    auto: 45,    click: 0,    emoji: '💍' },
+  { id: 'poker',     name: 'Подпольный покер',       desc: '+70 ₽/сек. Блеф, карты, крупные ставки.',                      cost: 25000,    auto: 70,    click: 0,    emoji: '🃏' },
+  { id: 'autoshot',  name: 'Автомат Калашникова',    desc: '+80 ₽/сек. Серьёзно.',                                         cost: 40000,    auto: 80,    click: 0,    emoji: '🔫' },
+  { id: 'roof',      name: 'Крыша на рынке',         desc: '+100 ₽/сек. Каждый торговец платит.',                          cost: 65000,    auto: 100,   click: 0,    emoji: '🏬' },
+  { id: 'collector', name: 'Коллектор',              desc: '+30 ₽ к силе отжима. Выбивает долги с процентами.',            cost: 80000,    auto: 0,     click: 30,   emoji: '📞' },
+  { id: 'district',  name: 'Контроль района',        desc: '+150 ₽/сек. Теперь тут твой порядок.',                         cost: 120000,   auto: 150,   click: 0,    emoji: '🌆' },
+  { id: 'barrel',    name: 'Ствол',                  desc: '+20 ₽ к силе отжима. На всякий случай.',                       cost: 150000,   auto: 0,     click: 20,   emoji: '🔫' },
+  { id: 'ammo',      name: 'Заряженный патрон',      desc: '+35 ₽ к силе отжима. Один патрон — один аргумент.',            cost: 220000,   auto: 0,     click: 35,   emoji: '💥' },
+  { id: 'cash',      name: 'Чёрный нал',             desc: '+250 ₽/сек. Кэш в чемоданах.',                                 cost: 350000,   auto: 250,   click: 0,    emoji: '💼' },
+  { id: 'bank',      name: 'Свой банк',              desc: '+500 ₽/сек. Да, мы дошли до этого.',                           cost: 700000,   auto: 500,   click: 0,    emoji: '🏦' },
+  { id: 'mayor',     name: 'Свой человек в мэрии',   desc: '+400 ₽/сек. Вопросы решаются по звонку.',                      cost: 900000,   auto: 400,   click: 0,    emoji: '🏛️' },
+  { id: 'fake',      name: 'Фальшивые бабки',        desc: '+600 ₽/сек. Печатаем сами.',                                   cost: 1200000,  auto: 600,   click: 0,    emoji: '💵' },
+  { id: 'golden',    name: 'Золотая цепь',           desc: '+50 ₽ к силе отжима. Понт — дело тонкое.',                     cost: 1500000,  auto: 0,     click: 50,   emoji: '📿' },
+  { id: 'gas',       name: 'Своя заправка',          desc: '+800 ₽/сек. И бензин, и отмыв.',                               cost: 2000000,  auto: 800,   click: 0,    emoji: '⛽' },
+  { id: 'mafia',     name: 'Мафиозный клан',         desc: '+1500 ₽/сек. Ты теперь Дон.',                                  cost: 4000000,  auto: 1500,  click: 0,    emoji: '🕴️' },
+  { id: 'veteran',   name: 'Старый военный',         desc: '+60 ₽ к силе отжима. Учит уму-разуму.',                        cost: 5000000,  auto: 0,     click: 60,   emoji: '🎖️' },
+  { id: 'mortar',    name: 'Миномёт',                desc: '+2000 ₽/сек. Чтобы никто не спорил.',                          cost: 8000000,  auto: 2000,  click: 0,    emoji: '💣' },
+  { id: 'port',      name: 'Свой порт',              desc: '+3000 ₽/сек. Контрабанда идёт рекой.',                         cost: 12000000, auto: 3000,  click: 0,    emoji: '🚢' },
+  { id: 'oil',       name: 'Нефтяная вышка',         desc: '+5000 ₽/сек. Чёрное золото.',                                  cost: 20000000, auto: 5000,  click: 0,    emoji: '🛢️' },
+  { id: 'lobby',     name: 'Лобби в Госдуме',        desc: '+8000 ₽/сек. Законы пишутся под тебя.',                        cost: 35000000, auto: 8000,  click: 0,    emoji: '📜' },
+  { id: 'offshore',  name: 'Офшор',                  desc: '+12000 ₽/сек. Деньги не пахнут, особенно за границей.',        cost: 60000000, auto: 12000, click: 0,    emoji: '🏝️' },
+  { id: 'pmc',       name: 'Своя ЧВК',               desc: '+20000 ₽/сек. Армия на зарплате.',                             cost: 100000000,auto: 20000, click: 0,    emoji: '🪖' },
+  { id: 'island',    name: 'Личный остров',          desc: '+30000 ₽/сек. Отдых от трудов праведных.',                     cost: 150000000,auto: 30000, click: 0,    emoji: '🌴' },
+  { id: 'city',      name: 'Свой город',             desc: '+50000 ₽/сек. Ты — хозяин города.',                            cost: 250000000,auto: 50000, click: 0,    emoji: '🏙️' },
+];
+
+const eliteItems = [
+  { id: 'thug_master', name: 'Бригадир шестёрок', desc: 'Шестёрки работают в два раза эффективнее.', emoji: '👑', baseId: 'thug', requiredCount: 50, cost: 5000, autoMult: 2, clickMult: 1 },
+  { id: 'knife_master', name: 'Заточной мастер', desc: 'Заточки становятся острее. +100% к силе отжима от заточек.', emoji: '⚔️', baseId: 'knife', requiredCount: 50, cost: 10000, autoMult: 1, clickMult: 2 },
+  { id: 'crew_leader', name: 'Старший бригады', desc: 'Бригада работает слаженнее. +100% к доходу от бригады.', emoji: '🎖️', baseId: 'crew', requiredCount: 30, cost: 25000, autoMult: 2, clickMult: 1 },
+  { id: 'car_tuning', name: 'Тюнинг Приоры', desc: 'Прямоток, спойлер, всё дела. +100% к доходу от Приоры.', emoji: '🏎️', baseId: 'car', requiredCount: 25, cost: 50000, autoMult: 2, clickMult: 1 },
+  { id: 'bank_banker', name: 'Банкир', desc: 'Банк работает как часы. +200% к доходу от банка.', emoji: '💰', baseId: 'bank', requiredCount: 20, cost: 300000, autoMult: 3, clickMult: 1 },
+  { id: 'mafia_don', name: 'Дон', desc: 'Ты теперь крестный отец. +200% к доходу от клана.', emoji: '🕴️', baseId: 'mafia', requiredCount: 15, cost: 1500000, autoMult: 3, clickMult: 1 },
+  { id: 'brass_master', name: 'Мастер кастета', desc: 'Кастетом можно бить сильнее. +100% к силе отжима от кастета.', emoji: '🥊', baseId: 'brass', requiredCount: 50, cost: 20000, autoMult: 1, clickMult: 2 },
+  { id: 'golden_master', name: 'Понтовый', desc: 'Золотая цепь блестит ярче. +100% к силе отжима от цепи.', emoji: '✨', baseId: 'golden', requiredCount: 25, cost: 500000, autoMult: 1, clickMult: 2 },
+  { id: 'oil_master', name: 'Нефтяной магнат', desc: 'Вышки качают как надо. +200% к доходу от нефти.', emoji: '🛢️', baseId: 'oil', requiredCount: 15, cost: 5000000, autoMult: 3, clickMult: 1 },
+  { id: 'city_master', name: 'Градоначальник', desc: 'Город полностью твой. +200% к доходу от города.', emoji: '🏙️', baseId: 'city', requiredCount: 10, cost: 50000000, autoMult: 3, clickMult: 1 },
+];
+
+allItems.forEach(it => { owned[it.id] = 0; });
+eliteItems.forEach(el => { ownedElite[el.id] = 0; });
+houseCatalog.forEach(h => { ownedHouse[h.id] = false; });
+ownedHouse['house_budka'] = true;
+ownedHouse['trees_bare'] = true;
+ownedHouse['dog_none'] = true;
+
+const scoreEl = document.getElementById('score');
+const clickBtn = document.getElementById('clickBtn');
+const shopList = document.getElementById('shopList');
+const eliteList = document.getElementById('eliteList');
+const eliteSection = document.getElementById('eliteSection');
+const clickPowerStat = document.getElementById('clickPowerStat');
+const autoStat = document.getElementById('autoStat');
+const logEl = document.getElementById('log');
+const prestigeBtn = document.getElementById('prestigeBtn');
+const prestigeHint = document.getElementById('prestigeHint');
+const victimWrap = document.getElementById('victimWrap');
+const toggleAllBtn = document.getElementById('toggleAllBtn');
+const bonusListEl = document.getElementById('bonusList');
+const victimNameEl = document.getElementById('victimName');
+const victimDescEl = document.getElementById('victimDesc');
+const victimTimerBar = document.getElementById('victimTimerBar');
+const victimTimerFill = document.getElementById('victimTimerFill');
+const hintBar = document.getElementById('hintBar');
+const hintText = document.getElementById('hintText');
+const houseBtn = document.getElementById('houseBtn');
+const houseOverlay = document.getElementById('houseOverlay');
+const houseScene = document.getElementById('houseScene');
+const houseShop = document.getElementById('houseShop');
+const houseCaption = document.getElementById('houseCaption');
+
+const prestigeOverlay = document.getElementById('prestigeOverlay');
+const rouletteDisplay = document.getElementById('rouletteDisplay');
+const bonusCardsEl = document.getElementById('bonusCards');
+
+function formatNumber(n) {
+  n = Math.floor(n);
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + ' млрд';
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + ' млн';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + ' тыс.';
+  return n.toString();
+}
+
+function addLog(text) {
+  logs.unshift(text);
+  if (logs.length > 6) logs.pop();
+  logEl.innerHTML = logs.map(l => `<div>${l}</div>`).join('');
+}
+
+function hasBonus(id) { return !!activeBonuses[id]; }
+
+function getClickMultiplier() {
+  let m = 1;
+  if (hasBonus('fist')) m *= 1.5;
+  if (hasBonus('oldguard')) m *= 0.8;
+  if (hasBonus('fat')) m *= 1.25;
+  m *= currentVictim.clickMult;
+  return m;
+}
+
+function getAutoMultiplier() {
+  let m = 1;
+  if (hasBonus('oldguard')) m *= 1.4;
+  if (hasBonus('fat')) m *= 1.25;
+  m *= currentVictim.autoMult;
+  return m;
+}
+
+function getMoneyMultiplier() {
+  let m = 1;
+  if (hasBonus('fat')) m *= 1.25;
+  m *= currentVictim.moneyMult;
+  return m;
+}
+
+function getPriceMultiplier() {
+  let m = 1;
+  if (hasBonus('market')) m *= 0.85;
+  return m;
+}
+
+function getElitePriceMultiplier() {
+  let m = 1;
+  if (hasBonus('huckster')) m *= 0.7;
+  if (hasBonus('market')) m *= 0.85;
+  return m;
+}
+
+function getEliteRequiredCount(el) {
+  let base = el.requiredCount;
+  if (hasBonus('recruit')) base = Math.floor(base * 0.8);
+  return base;
+}
+
+function recalc() {
+  clickPower = 1;
+  autoPerSec = 0;
+
+  allItems.forEach(it => {
+    let auto = it.auto || 0;
+    let click = it.click || 0;
+
+    eliteItems.forEach(el => {
+      if (el.baseId === it.id && ownedElite[el.id] > 0) {
+        auto *= (el.autoMult || 1);
+        click *= (el.clickMult || 1);
+      }
+    });
+
+    autoPerSec += auto * owned[it.id];
+    clickPower += click * owned[it.id];
+  });
+
+  clickPower *= getClickMultiplier();
+  autoPerSec *= getAutoMultiplier();
+}
+
+function getCost(it) {
+  return Math.floor(it.cost * Math.pow(1.15, owned[it.id]) * getPriceMultiplier());
+}
+
+function isEliteUnlocked(el) {
+  return (owned[el.baseId] || 0) >= getEliteRequiredCount(el);
+}
+
+function renderShop() {
+  let firstUnboughtIndex = allItems.findIndex(it => owned[it.id] === 0);
+  if (firstUnboughtIndex === -1) firstUnboughtIndex = allItems.length;
+
+  const visibleItems = showAll
+    ? allItems
+    : allItems.filter((it, idx) => owned[it.id] > 0 || idx === firstUnboughtIndex);
+
+  shopList.innerHTML = visibleItems.map(it => {
+    const currentCost = getCost(it);
+    const isBought = owned[it.id] > 0;
+    const isNextLocked = !isBought && score < currentCost;
+    const disabled = isNextLocked ? 'disabled' : (score >= currentCost ? '' : 'disabled');
+    const greyClass = (!isBought && score < currentCost) ? ' locked' : '';
+
+    return `
+      <div class="item${greyClass}">
+        <div class="info">
+          <div class="name">${it.emoji} ${it.name} <span class="count">(куплено: ${owned[it.id]})</span></div>
+          <div class="desc">${it.desc}</div>
+        </div>
+        <button class="buy" data-id="${it.id}" ${disabled}>${formatNumber(currentCost)} ₽</button>
+      </div>
+    `;
+  }).join('');
+
+  shopList.querySelectorAll('.buy').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const it = allItems.find(x => x.id === btn.dataset.id);
+      const currentCost = getCost(it);
+      if (score >= currentCost) {
+        score -= currentCost;
+        owned[it.id]++;
+        recalc();
+        playSound('buy');
+        btn.classList.add('bought');
+        setTimeout(() => btn.classList.remove('bought'), 300);
+        flashScreen();
+        addLog(`➕ Нанят/куплен: ${it.emoji} ${it.name}`);
+        updateUI();
+      }
+    });
+  });
+}
+
+function renderElite() {
+  const unlockedAny = eliteItems.some(el => isEliteUnlocked(el)) || showAll;
+  if (!unlockedAny) { eliteSection.style.display = 'none'; return; }
+  eliteSection.style.display = 'block';
+
+  const visibleElite = showAll ? eliteItems : eliteItems.filter(el => isEliteUnlocked(el) || ownedElite[el.id] > 0);
+  if (visibleElite.length === 0) { eliteSection.style.display = 'none'; return; }
+
+  eliteList.innerHTML = visibleElite.map(el => {
+    const unlocked = isEliteUnlocked(el);
+    const bought = ownedElite[el.id] > 0;
+    const price = Math.floor(el.cost * getElitePriceMultiplier());
+    const canBuy = unlocked && score >= price;
+    const baseItem = allItems.find(x => x.id === el.baseId);
+    const baseCount = owned[el.baseId] || 0;
+
+    let statusText = '';
+    if (!unlocked) {
+      statusText = `Нужно: ${getEliteRequiredCount(el)} ${baseItem.name.toLowerCase()} (у тебя: ${baseCount})`;
+    } else if (bought) {
+      statusText = 'Уже куплено';
+    }
+
+    return `
+      <div class="item elite${!unlocked ? ' locked' : ''}">
+        <div class="info">
+          <div class="name">${el.emoji} ${el.name} ${bought ? '<span class="count">(куплено)</span>' : ''}</div>
+          <div class="desc">${el.desc}</div>
+          ${statusText ? `<div class="desc" style="color:#ffd700; margin-top:3px;">${statusText}</div>` : ''}
+        </div>
+        <button class="buy" data-elite-id="${el.id}" ${canBuy && !bought ? '' : 'disabled'}>
+          ${bought ? '✔' : formatNumber(price) + ' ₽'}
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  eliteList.querySelectorAll('.buy').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const el = eliteItems.find(x => x.id === btn.dataset.eliteId);
+      if (!el) return;
+      if (ownedElite[el.id] > 0) return;
+      if (!isEliteUnlocked(el)) return;
+      const price = Math.floor(el.cost * getElitePriceMultiplier());
+      if (score < price) return;
+
+      score -= price;
+      ownedElite[el.id] = 1;
+      recalc();
+      playSound('elite');
+      btn.classList.add('bought');
+      setTimeout(() => btn.classList.remove('bought'), 300);
+      flashScreen();
+      addLog(`🌟 Элитное улучшение: ${el.emoji} ${el.name}`);
+      updateUI();
+    });
+  });
+}
+
+function renderBonuses() {
+  const active = bonusList.filter(b => activeBonuses[b.id]);
+  if (active.length === 0) {
+    bonusListEl.textContent = '';
+  } else {
+    bonusListEl.textContent = 'Активные бонусы: ' + active.map(b => b.icon + ' ' + b.name).join(', ');
+  }
+}
+
+function applyVictimModel() {
+  const model = victimSVGs[currentVictim.id] || victimSVGs.normal;
+  victimWrap.innerHTML = model;
+
+  victimNameEl.textContent = currentVictim.name;
+  victimNameEl.style.color = currentVictim.color;
+
+  const parts = [];
+  if (currentVictim.moneyMult !== 1) parts.push(`деньги ×${currentVictim.moneyMult}`);
+  if (currentVictim.clickMult !== 1) parts.push(`клик ×${currentVictim.clickMult}`);
+  if (currentVictim.autoMult !== 1) parts.push(`автодоход ×${currentVictim.autoMult}`);
+  if (currentVictim.autoInterval && currentVictim.autoInterval !== 1000) parts.push(`тик ${ (currentVictim.autoInterval / 1000).toFixed(2) } сек`);
+  if (currentVictim.id !== 'normal') parts.push(`терпит ${currentVictim.time} сек`);
+  victimDescEl.textContent = parts.join(' · ');
+}
+
+function getPrestigeRequirement() {
+  return Math.floor(1e6 * Math.pow(4, prestigeCount));
+}
+
+function updatePrestigeButton() {
+  const req = getPrestigeRequirement();
+  const canPrestige = score >= req;
+
+  if (prestigeCount === 0 && score < 1000000) {
+    prestigeBtn.style.display = 'none';
+    prestigeHint.textContent = '';
+    return;
+  }
+
+  prestigeBtn.style.display = 'inline-block';
+  prestigeBtn.disabled = !canPrestige;
+  prestigeHint.textContent = canPrestige
+    ? 'Оно нам надо!'
+    : `Нужно на руках: ${formatNumber(req)} ₽ (у тебя ${formatNumber(score)})`;
+}
+
+function updateStatsButton() {
+  const statsBtn = document.getElementById('statsBtn');
+  if (firstVictimDone) {
+    statsBtn.style.display = 'inline-block';
+    houseBtn.style.display = 'inline-block';
+  } else {
+    statsBtn.style.display = 'none';
+    houseBtn.style.display = 'none';
+  }
+
+  if (prestigeCount >= 2) {
+    toggleAllBtn.style.display = 'inline-block';
+  } else {
+    toggleAllBtn.style.display = 'none';
+  }
+}
+
+function updateUI() {
+  scoreEl.textContent = formatNumber(score) + ' ₽';
+  clickPowerStat.textContent = formatNumber(clickPower);
+  autoStat.textContent = formatNumber(autoPerSec);
+  renderShop();
+  renderElite();
+  renderBonuses();
+  updatePrestigeButton();
+  updateStatsButton();
+}
+
+function playEscapeAnim() {
+  const svg = victimWrap.querySelector('svg');
+  if (!svg) return;
+  svg.style.transition = 'transform 0.5s, opacity 0.5s';
+  svg.style.transform = 'translateX(-300px)';
+  svg.style.opacity = '0';
+  playSound('escape');
+  setTimeout(() => {
+    svg.style.transition = '';
+    svg.style.transform = '';
+    svg.style.opacity = '';
+  }, 500);
+}
+
+function spawnVictim() {
+  const wasNormal = currentVictim && currentVictim.id === 'normal';
+  let pool = victimTypes;
+  if (!firstVictimDone) {
+    pool = [victimTypes[0]];
+  } else {
+    pool = victimTypes.filter(v => v.id !== 'normal');
+  }
+
+  const totalWeight = pool.reduce((sum, v) => sum + v.weight, 0);
+  let r = Math.random() * totalWeight;
+  let chosen = pool[pool.length - 1];
+  for (const v of pool) {
+    r -= v.weight;
+    if (r <= 0) { chosen = v; break; }
+  }
+
+  currentVictim = chosen;
+  victimTimeLeft = currentVictim.time;
+  victimEarned = 0;
+
+  if (currentVictim.id === 'normal') {
+    victimTimerBar.style.display = 'none';
+  } else {
+    victimTimerBar.style.display = 'block';
+  }
+
+  applyVictimModel();
+  recalc();
+  if (wasNormal && firstVictimDone) {
+    addLog('🚨 О чёрт, терпила убежал! Надо найти нового и постараться выкачать из него как можно больше денег.');
+  }
+  addLog(`👀 Попался новый терпила: ${currentVictim.name}`);
+  victimWrap.classList.remove('victim-spawn');
+  void victimWrap.offsetWidth;
+  victimWrap.classList.add('victim-spawn');
+  setTimeout(() => victimWrap.classList.remove('victim-spawn'), 400);
+  updateUI();
+}
+
+function checkVictimEscape() {
+  if (currentVictim.id === 'normal' && !firstVictimDone && score >= FIRST_VICTIM_TARGET) {
+    firstVictimDone = true;
+    victimSpawning = true;
+    stats.victimKills[currentVictim.id] = (stats.victimKills[currentVictim.id] || 0) + 1;
+    playEscapeAnim();
+    setTimeout(() => {
+      spawnVictim();
+      victimSpawning = false;
+      lastFrameTime = performance.now();
+    }, 800);
+    startHints();
+  }
+}
+
+function flashScreen() {
+  const div = document.createElement('div');
+  div.className = 'screen-flash';
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 300);
+}
+
+function spawnFloatingMoney(amount, x, y) {
+  const div = document.createElement('div');
+  div.className = 'floating-money';
+  div.textContent = `+${formatNumber(amount)} ₽`;
+  div.style.left = x + 'px';
+  div.style.top = y + 'px';
+  const dx = (Math.random() - 0.5) * 120;
+  const dy = -40 - Math.random() * 60;
+  div.style.setProperty('--dx', dx + 'px');
+  div.style.setProperty('--dy', dy + 'px');
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 800);
+}
+
+function startHints() {
+  if (hintInterval) return;
+  hintBar.classList.add('visible');
+  showHint();
+  hintInterval = setInterval(() => {
+    hintText.classList.add('fade-out');
+    setTimeout(() => {
+      showHint();
+      hintText.classList.remove('fade-out');
+    }, 400);
+  }, 5000);
+}
+
+function showHint() {
+  hintText.textContent = hints[hintIndex % hints.length];
+  hintIndex++;
+}
+
+// ===== ДОМ =====
+function getHouseChainIndex() {
+  let idx = -1;
+  houseCatalog.filter(h => h.group === 'dom').forEach((h, i) => {
+    if (ownedHouse[h.id]) idx = i;
+  });
+  return idx;
+}
+
+function getCurrentHouseId() {
+  const domItems = houseCatalog.filter(h => h.group === 'dom');
+  for (let i = domItems.length - 1; i >= 0; i--) {
+    if (ownedHouse[domItems[i].id]) return domItems[i].id;
+  }
+  return 'house_budka';
+}
+
+function renderHouseScene() {
+  const houseId = getCurrentHouseId();
+  const hasLush = ownedHouse['trees_lush'] || ownedHouse['trees_gold'];
+  const hasGoldTrees = ownedHouse['trees_gold'];
+  const hasNormalTrees = ownedHouse['trees_normal'] || hasLush;
+  const hasBare = ownedHouse['trees_bare'];
+  const dogDoberman = ownedHouse['dog_doberman'];
+  const dogMutt = ownedHouse['dog_mutt'] || dogDoberman;
+  const fenceGold = ownedHouse['fence_gold'];
+  const fenceIron = ownedHouse['fence_iron'] || fenceGold;
+  const fenceWood = ownedHouse['fence_wood'] || fenceIron;
+  const hasFountain = ownedHouse['fountain'];
+  const hasPool = ownedHouse['pool'];
+  const hasGreenhouse = ownedHouse['greenhouse'];
+  const hasHelipad = ownedHouse['helipad'];
+  const hasStatue = ownedHouse['statue_don'];
+
+  const isRich = ['house_mansion', 'house_terem', 'house_chateau'].includes(houseId);
+  const skyTop = isRich ? '#1a3a6b' : '#1a1a2a';
+  const skyBot = isRich ? '#6a8ab0' : '#3a2a3a';
+
+  let houseSvg = '';
+  let roofY = 200;
+  switch (houseId) {
+    case 'house_budka':
+      houseSvg = `<rect x="285" y="230" width="60" height="65" fill="#3a3a3a" stroke="#555" stroke-width="3"/>
+                  <path d="M275 230 L315 195 L355 230 Z" fill="#4a4a4a"/>
+                  <rect x="305" y="255" width="20" height="40" fill="#1a1a1a"/>`;
+      roofY = 195;
+      break;
+    case 'house_wagon':
+      houseSvg = `<rect x="255" y="225" width="120" height="65" rx="8" fill="#6b5a3a" stroke="#8a7540" stroke-width="3"/>
+                  <rect x="268" y="238" width="28" height="28" rx="3" fill="#4ecdc4"/>
+                  <rect x="308" y="238" width="28" height="28" rx="3" fill="#4ecdc4"/>
+                  <rect x="348" y="248" width="18" height="42" fill="#3a2a1a"/>
+                  <circle cx="280" cy="292" r="10" fill="#222"/>
+                  <circle cx="350" cy="292" r="10" fill="#222"/>`;
+      roofY = 225;
+      break;
+    case 'house_izba':
+      houseSvg = `<rect x="250" y="215" width="130" height="70" rx="4" fill="#8b5a2b" stroke="#5a3a1a" stroke-width="3"/>
+                  <path d="M240 215 L315 165 L390 215 Z" fill="#6b3a1a"/>
+                  <rect x="290" y="245" width="40" height="40" fill="#3a2a1a"/>
+                  <rect x="262" y="232" width="24" height="24" fill="#4ecdc4" stroke="#5a3a1a" stroke-width="2"/>
+                  <rect x="344" y="232" width="24" height="24" fill="#4ecdc4" stroke="#5a3a1a" stroke-width="2"/>`;
+      roofY = 165;
+      break;
+    case 'house_small':
+      houseSvg = `<rect x="245" y="205" width="140" height="80" rx="4" fill="#b8a88a" stroke="#6b5a3a" stroke-width="3"/>
+                  <path d="M230 205 L315 145 L400 205 Z" fill="#8a3a2a"/>
+                  <rect x="290" y="240" width="40" height="45" fill="#3a2a1a"/>
+                  <rect x="258" y="225" width="28" height="28" fill="#4ecdc4" stroke="#6b5a3a" stroke-width="2"/>
+                  <rect x="344" y="225" width="28" height="28" fill="#4ecdc4" stroke="#6b5a3a" stroke-width="2"/>
+                  <rect x="340" y="158" width="14" height="40" fill="#555"/>`;
+      roofY = 145;
+      break;
+    case 'house_brick':
+      houseSvg = `<rect x="240" y="200" width="150" height="85" rx="4" fill="#8a3a2a" stroke="#5a1e1e" stroke-width="3"/>
+                  <path d="M225 200 L315 135 L405 200 Z" fill="#3a1a1a"/>
+                  <rect x="290" y="240" width="40" height="45" fill="#2a1a1a"/>
+                  <rect x="252" y="225" width="30" height="30" fill="#4ecdc4" stroke="#5a1e1e" stroke-width="2"/>
+                  <rect x="348" y="225" width="30" height="30" fill="#4ecdc4" stroke="#5a1e1e" stroke-width="2"/>
+                  <rect x="260" y="208" width="24" height="14" fill="#3a1a1a"/>
+                  <rect x="346" y="208" width="24" height="14" fill="#3a1a1a"/>`;
+      roofY = 135;
+      break;
+    case 'house_two':
+      houseSvg = `<rect x="235" y="190" width="160" height="95" rx="4" fill="#c8b89a" stroke="#6b5a3a" stroke-width="3"/>
+                  <path d="M220 190 L315 125 L410 190 Z" fill="#5a3a2a"/>
+                  <rect x="235" y="235" width="160" height="4" fill="#6b5a3a"/>
+                  <rect x="290" y="245" width="40" height="40" fill="#3a2a1a"/>
+                  <rect x="250" y="202" width="30" height="28" fill="#4ecdc4" stroke="#6b5a3a" stroke-width="2"/>
+                  <rect x="350" y="202" width="30" height="28" fill="#4ecdc4" stroke="#6b5a3a" stroke-width="2"/>
+                  <rect x="250" y="245" width="30" height="28" fill="#4ecdc4" stroke="#6b5a3a" stroke-width="2"/>
+                  <rect x="350" y="245" width="30" height="28" fill="#4ecdc4" stroke="#6b5a3a" stroke-width="2"/>`;
+      roofY = 125;
+      break;
+    case 'house_mansion':
+      houseSvg = `<rect x="220" y="180" width="190" height="105" rx="4" fill="#e8d8b8" stroke="#8a7540" stroke-width="4"/>
+                  <path d="M205 180 L315 115 L425 180 Z" fill="#8a3a2a"/>
+                  <rect x="290" y="235" width="50" height="50" fill="#3a2a1a"/>
+                  <rect x="230" y="160" width="24" height="95" fill="#d8c8a8" stroke="#8a7540" stroke-width="2"/>
+                  <rect x="376" y="160" width="24" height="95" fill="#d8c8a8" stroke="#8a7540" stroke-width="2"/>
+                  <polygon points="230,160 242,140 254,160" fill="#8a3a2a"/>
+                  <polygon points="376,160 388,140 400,160" fill="#8a3a2a"/>
+                  <rect x="262" y="210" width="28" height="32" fill="#4ecdc4" stroke="#8a7540" stroke-width="2"/>
+                  <rect x="340" y="210" width="28" height="32" fill="#4ecdc4" stroke="#8a7540" stroke-width="2"/>`;
+      roofY = 115;
+      break;
+    case 'house_terem':
+      houseSvg = `<rect x="210" y="170" width="210" height="115" rx="6" fill="#d4a017" stroke="#8a6e10" stroke-width="4"/>
+                  <path d="M190 170 L315 105 L440 170 Z" fill="#a02020"/>
+                  <circle cx="315" cy="140" r="12" fill="#ffd700"/>
+                  <rect x="285" y="235" width="60" height="50" fill="#5a3a1a"/>
+                  <rect x="222" y="150" width="18" height="115" fill="#c9a227" stroke="#8a6e10" stroke-width="2"/>
+                  <rect x="390" y="150" width="18" height="115" fill="#c9a227" stroke="#8a6e10" stroke-width="2"/>
+                  <polygon points="222,150 231,125 240,150" fill="#a02020"/>
+                  <polygon points="390,150 399,125 408,150" fill="#a02020"/>
+                  <rect x="255" y="205" width="28" height="35" fill="#4ecdc4" stroke="#8a6e10" stroke-width="2"/>
+                  <rect x="347" y="205" width="28" height="35" fill="#4ecdc4" stroke="#8a6e10" stroke-width="2"/>`;
+      roofY = 105;
+      break;
+    case 'house_chateau':
+      houseSvg = `<rect x="205" y="165" width="220" height="120" rx="4" fill="#f0e6d2" stroke="#a08a50" stroke-width="4"/>
+                  <path d="M185 165 L315 100 L445 165 Z" fill="#4a4a6a"/>
+                  <rect x="280" y="235" width="70" height="50" fill="#3a2a1a"/>
+                  <rect x="217" y="145" width="24" height="120" fill="#e8dcc0" stroke="#a08a50" stroke-width="2"/>
+                  <rect x="389" y="145" width="24" height="120" fill="#e8dcc0" stroke="#a08a50" stroke-width="2"/>
+                  <polygon points="217,145 229,120 241,145" fill="#4a4a6a"/>
+                  <polygon points="389,145 401,120 413,145" fill="#4a4a6a"/>
+                  <rect x="255" y="195" width="28" height="38" fill="#6aa0d4" stroke="#a08a50" stroke-width="2"/>
+                  <rect x="347" y="195" width="28" height="38" fill="#6aa0d4" stroke="#a08a50" stroke-width="2"/>
+                  <rect x="255" y="245" width="28" height="28" fill="#6aa0d4" stroke="#a08a50" stroke-width="2"/>
+                  <rect x="347" y="245" width="28" height="28" fill="#6aa0d4" stroke="#a08a50" stroke-width="2"/>`;
+      roofY = 100;
+      break;
+  }
+
+  // Вертолётная площадка на крыше с ножками-опорами
+  let helipadSvg = '';
+  if (hasHelipad) {
+    helipadSvg = `<g>
+      <!-- 4 ножки-опоры -->
+      <rect x="298" y="${roofY - 12}" width="6" height="18" fill="#777"/>
+      <rect x="326" y="${roofY - 12}" width="6" height="18" fill="#777"/>
+      <rect x="298" y="${roofY - 12}" width="6" height="18" fill="#777" transform="translate(12,0)"/>
+      <rect x="326" y="${roofY - 12}" width="6" height="18" fill="#777" transform="translate(12,0)"/>
+      <!-- платформа -->
+      <rect x="292" y="${roofY - 18}" width="46" height="8" rx="2" fill="#444" stroke="#ffd700" stroke-width="2"/>
+      <!-- круг с H -->
+      <circle cx="315" cy="${roofY - 30}" r="22" fill="#1a1a1a" stroke="#ffd700" stroke-width="3"/>
+      <text x="315" y="${roofY - 21}" text-anchor="middle" font-size="24" font-weight="bold" fill="#ffd700">H</text>
+    </g>`;
+  }
+
+  let treesSvg = '';
+  if (hasBare && !hasNormalTrees) {
+    treesSvg = `<g>
+      <rect x="55" y="270" width="7" height="35" fill="#4a3a2a"/>
+      <path d="M47 282 L58 258 L70 282" stroke="#4a3a2a" stroke-width="3" fill="none"/>
+      <path d="M52 270 L65 248 M65 270 L52 248" stroke="#4a3a2a" stroke-width="2.5"/>
+      <rect x="540" y="270" width="7" height="35" fill="#4a3a2a"/>
+      <path d="M532 282 L543 258 L555 282" stroke="#4a3a2a" stroke-width="3" fill="none"/>
+      <path d="M537 270 L550 248 M550 270 L537 248" stroke="#4a3a2a" stroke-width="2.5"/>
+    </g>`;
+  } else if (hasNormalTrees && !hasLush) {
+    treesSvg = `<g>
+      <rect x="55" y="255" width="10" height="45" fill="#5a3a1a"/>
+      <circle cx="60" cy="240" r="26" fill="#3a7a2a"/>
+      <rect x="535" y="255" width="10" height="45" fill="#5a3a1a"/>
+      <circle cx="540" cy="240" r="26" fill="#3a7a2a"/>
+      <rect x="490" y="260" width="8" height="40" fill="#5a3a1a"/>
+      <circle cx="494" cy="245" r="20" fill="#3a7a2a"/>
+    </g>`;
+  } else if (hasLush) {
+    const tc = hasGoldTrees ? '#ffd700' : '#2a6a2a';
+    const tc2 = hasGoldTrees ? '#c9a227' : '#1e5a2e';
+    treesSvg = `<g>
+      <rect x="45" y="235" width="10" height="60" fill="#5a3a1a"/>
+      <circle cx="50" cy="215" r="32" fill="${tc}"/>
+      <circle cx="33" cy="230" r="20" fill="${tc2}"/>
+      <circle cx="67" cy="230" r="20" fill="${tc2}"/>
+      <rect x="545" y="235" width="10" height="60" fill="#5a3a1a"/>
+      <circle cx="550" cy="215" r="32" fill="${tc}"/>
+      <circle cx="533" cy="230" r="20" fill="${tc2}"/>
+      <circle cx="567" cy="230" r="20" fill="${tc2}"/>
+      <rect x="495" y="250" width="8" height="50" fill="#5a3a1a"/>
+      <circle cx="499" cy="235" r="22" fill="${tc}"/>
+    </g>`;
+  }
+
+  let dogSvg = '';
+  if (dogDoberman) {
+    dogSvg = `<g>
+      <ellipse cx="425" cy="305" rx="22" ry="12" fill="#1a1a1a"/>
+      <circle cx="443" cy="293" r="11" fill="#1a1a1a"/>
+      <polygon points="436,283 440,273 446,283" fill="#1a1a1a"/>
+      <polygon points="449,283 453,273 459,283" fill="#1a1a1a"/>
+      <circle cx="447" cy="292" r="2" fill="#fff"/>
+      <rect x="407" y="299" width="6" height="14" fill="#1a1a1a"/>
+      <rect x="417" y="299" width="6" height="14" fill="#1a1a1a"/>
+      <rect x="433" y="299" width="6" height="14" fill="#1a1a1a"/>
+      <path d="M404 304 Q391 292 396 281" stroke="#1a1a1a" stroke-width="4" fill="none"/>
+    </g>`;
+  } else if (dogMutt) {
+    dogSvg = `<g>
+      <ellipse cx="425" cy="305" rx="19" ry="10" fill="#8a6a4a"/>
+      <circle cx="441" cy="295" r="9" fill="#8a6a4a"/>
+      <ellipse cx="435" cy="287" rx="4" ry="6" fill="#5a3a1a"/>
+      <ellipse cx="449" cy="287" rx="4" ry="6" fill="#5a3a1a"/>
+      <circle cx="445" cy="293" r="2" fill="#222"/>
+      <rect x="410" y="299" width="5" height="14" fill="#8a6a4a"/>
+      <rect x="419" y="299" width="5" height="14" fill="#8a6a4a"/>
+      <rect x="428" y="299" width="5" height="14" fill="#8a6a4a"/>
+      <path d="M407 304 Q397 294 401 284" stroke="#8a6a4a" stroke-width="3" fill="none"/>
+    </g>`;
+  }
+
+  let fenceSvg = '';
+  if (fenceGold) {
+    fenceSvg = `<g>
+      <rect x="0" y="370" width="600" height="50" fill="#c9a227"/>
+      <rect x="0" y="370" width="600" height="6" fill="#ffd700"/>
+      ${[30,90,150,210,390,450,510,570].map(x => `<rect x="${x}" y="352" width="10" height="38" fill="#ffd700"/><circle cx="${x+5}" cy="350" r="6" fill="#ffd700"/>`).join('')}
+    </g>`;
+  } else if (fenceIron) {
+    fenceSvg = `<g>
+      <rect x="0" y="375" width="600" height="45" fill="#555"/>
+      <rect x="0" y="368" width="600" height="7" fill="#777"/>
+      ${[30,70,110,150,190,410,450,490,530,570].map(x => `<rect x="${x}" y="348" width="5" height="62" fill="#666"/><circle cx="${x+2.5}" cy="345" r="5" fill="#666"/>`).join('')}
+    </g>`;
+  } else if (fenceWood) {
+    fenceSvg = `<g>
+      ${[15,65,115,165,215,385,435,485,535].map(x => `<rect x="${x}" y="355" width="16" height="60" fill="#6b4a2a" stroke="#4a3010" stroke-width="2"/>`).join('')}
+    </g>`;
+  }
+
+  let decorSvg = '';
+
+  if (hasGreenhouse) {
+    decorSvg += `<g>
+      <rect x="55" y="335" width="115" height="12" fill="#4a4a4a"/>
+      <rect x="60" y="285" width="105" height="50" fill="rgba(140, 220, 180, 0.35)" stroke="#b0c4b0" stroke-width="3"/>
+      <path d="M52 285 L112.5 245 L173 285 Z" fill="rgba(170, 230, 200, 0.45)" stroke="#b0c4b0" stroke-width="3"/>
+      <path d="M112.5 245 V335" stroke="#b0c4b0" stroke-width="3"/>
+      <path d="M60 305 H165" stroke="#b0c4b0" stroke-width="2"/>
+      <rect x="70" y="308" width="18" height="22" fill="#5a3a1a"/>
+      <circle cx="76" cy="305" r="4" fill="#e03a2a"/>
+      <circle cx="82" cy="306" r="4" fill="#e03a2a"/>
+      <rect x="98" y="308" width="18" height="22" fill="#5a3a1a"/>
+      <circle cx="104" cy="305" r="4" fill="#e03a2a"/>
+      <circle cx="110" cy="306" r="4" fill="#e03a2a"/>
+      <rect x="126" y="308" width="18" height="22" fill="#5a3a1a"/>
+      <circle cx="132" cy="305" r="4" fill="#e03a2a"/>
+      <circle cx="138" cy="306" r="4" fill="#e03a2a"/>
+      <rect x="145" y="305" width="14" height="30" fill="rgba(90, 70, 50, 0.7)" stroke="#b0c4b0" stroke-width="2"/>
+    </g>`;
+  }
+
+  if (hasFountain) {
+    decorSvg += `<g>
+      <ellipse cx="215" cy="340" rx="48" ry="12" fill="#555"/>
+      <rect x="209" y="312" width="12" height="28" fill="#777"/>
+      <ellipse cx="215" cy="312" rx="30" ry="8" fill="#888"/>
+      <circle cx="215" cy="290" r="7" fill="#4ecdc4"/>
+      <path d="M215 297 Q199 314 191 325" stroke="#4ecdc4" stroke-width="3" fill="none"/>
+      <path d="M215 297 Q231 314 239 325" stroke="#4ecdc4" stroke-width="3" fill="none"/>
+    </g>`;
+  }
+
+  if (hasStatue) {
+    decorSvg += `<g>
+      <rect x="478" y="285" width="34" height="45" fill="#555"/>
+      <circle cx="495" cy="272" r="13" fill="#8a6a3a"/>
+      <rect x="486" y="288" width="18" height="22" fill="#8a6a3a"/>
+      <path d="M495 272 L512 256" stroke="#8a6a3a" stroke-width="5" stroke-linecap="round"/>
+    </g>`;
+  }
+
+  if (hasPool) {
+    decorSvg += `<g>
+      <rect x="330" y="310" width="160" height="35" rx="12" fill="#1a6aa0" stroke="#8a8a8a" stroke-width="4"/>
+      <path d="M345 324 H485 M355 333 H475" stroke="#4ecdc4" stroke-width="2.5" opacity="0.6"/>
+    </g>`;
+  }
+
+  const sceneSvg = `<svg viewBox="0 0 600 420" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${skyTop}"/>
+        <stop offset="100%" stop-color="${skyBot}"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="0" width="600" height="350" fill="url(#skyGrad)"/>
+    <circle cx="490" cy="70" r="30" fill="#ffd700" opacity="0.35"/>
+    <rect x="0" y="350" width="600" height="70" fill="#2a3a1a"/>
+    <rect x="0" y="385" width="600" height="35" fill="#1e2a12"/>
+    ${fenceSvg}
+    ${treesSvg}
+    ${houseSvg}
+    ${helipadSvg}
+    ${dogSvg}
+    ${decorSvg}
+  </svg>`;
+
+  houseScene.innerHTML = sceneSvg;
+
+  let caption = 'Будка у забора. Из грязи в князи.';
+  if (houseId === 'house_wagon') caption = 'Вагончик. Уже не будка.';
+  else if (houseId === 'house_izba') caption = 'Сруб. Пахнет деревом.';
+  else if (houseId === 'house_small') caption = 'Малый дом. Крыша не течёт.';
+  else if (houseId === 'house_brick') caption = 'Кирпичный дом. Соседи уважают.';
+  else if (houseId === 'house_two') caption = 'Двухэтажный. Второй этаж для понтов.';
+  else if (houseId === 'house_mansion') caption = 'Особняк. Колонны, чёрт возьми.';
+  else if (houseId === 'house_terem') caption = 'Хоромы. Царские палаты.';
+  else if (houseId === 'house_chateau') caption = 'Шато. Французский замок.';
+
+  if (hasHelipad) caption += ' + вертолётная площадка на крыше!';
+  else if (hasPool) caption += ' + бассейн.';
+  else if (hasFountain) caption += ' + фонтан.';
+
+  houseCaption.textContent = caption;
+}
+
+function renderHouseShop() {
+  const groups = [
+    { key: 'dom', title: '🏠 Дом' },
+    { key: 'dvor', title: '🌳 Двор и деревья' },
+    { key: 'dog', title: '🐕 Охрана' },
+    { key: 'fence', title: '🚧 Забор и ворота' },
+    { key: 'decor', title: '✨ Декор' }
+  ];
+
+  const domItems = houseCatalog.filter(h => h.group === 'dom');
+  const currentDomIdx = getHouseChainIndex();
+
+  let html = '';
+  groups.forEach(g => {
+    html += `<h4>${g.title}</h4>`;
+    houseCatalog.filter(h => h.group === g.key).forEach(h => {
+      const bought = ownedHouse[h.id];
+      let canBuy = false;
+      let locked = false;
+      let lockReason = '';
+
+      if (h.group === 'dom') {
+        const idx = domItems.findIndex(d => d.id === h.id);
+        if (bought) {
+          canBuy = false;
+        } else if (idx === currentDomIdx + 1) {
+          canBuy = score >= h.cost;
+        } else {
+          locked = true;
+          lockReason = 'Сначала купи предыдущий дом';
+        }
+      } else {
+        if (bought) canBuy = false;
+        else canBuy = score >= h.cost;
+      }
+
+      const disabled = bought || !canBuy;
+      const btnLabel = bought ? '✔ Куплено' : (locked ? '🔒' : formatNumber(h.cost) + ' ₽');
+      const cls = bought ? 'owned' : '';
+
+      html += `
+        <div class="house-item ${bought ? 'bought-item' : ''} ${locked ? 'locked' : ''}">
+          <div class="hinfo">
+            <div class="hname">${h.icon} ${h.name}</div>
+            <div class="hdesc">${h.desc}${locked ? ' · ' + lockReason : ''}</div>
+          </div>
+          <button class="hbuy ${cls}" data-house-id="${h.id}" ${disabled ? 'disabled' : ''}>${btnLabel}</button>
+        </div>
+      `;
+    });
+  });
+
+  houseShop.innerHTML = html;
+
+  houseShop.querySelectorAll('.hbuy').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.houseId;
+      const h = houseCatalog.find(x => x.id === id);
+      if (!h) return;
+      if (ownedHouse[h.id]) return;
+
+      if (h.group === 'dom') {
+        const domItems2 = houseCatalog.filter(x => x.group === 'dom');
+        const idx = domItems2.findIndex(d => d.id === h.id);
+        if (idx !== getHouseChainIndex() + 1) return;
+      }
+
+      if (score < h.cost) return;
+
+      score -= h.cost;
+      if (h.group === 'dom') {
+        const domItems2 = houseCatalog.filter(x => x.group === 'dom');
+        const prev = domItems2.findIndex(d => ownedHouse[d.id]);
+        if (prev >= 0) ownedHouse[domItems2[prev].id] = false;
+      }
+      if (h.group === 'dog') {
+        const dogItems = houseCatalog.filter(x => x.group === 'dog');
+        dogItems.forEach(d => { if (d.id !== h.id) ownedHouse[d.id] = false; });
+      }
+      ownedHouse[h.id] = true;
+
+      playSound('buy');
+      addLog(`🏠 Куплено для хаты: ${h.icon} ${h.name}`);
+      renderHouseScene();
+      renderHouseShop();
+      updateUI();
+    });
+  });
+}
+
+function openHouse() {
+  renderHouseScene();
+  renderHouseShop();
+  houseOverlay.classList.add('active');
+}
+
+function closeHouse() {
+  houseOverlay.classList.remove('active');
+}
+
+let bagTimeout = null;
+
+function scheduleMoneyBag() {
+  const delay = 30000 + Math.random() * 30000;
+  bagTimeout = setTimeout(() => {
+    if (document.querySelector('.money-bag')) {
+      scheduleMoneyBag();
+      return;
+    }
+    spawnMoneyBag();
+    scheduleMoneyBag();
+  }, delay);
+}
+
+function spawnMoneyBag() {
+  const bag = document.createElement('div');
+  bag.className = 'money-bag';
+  bag.textContent = '💰';
+
+  const maxX = window.innerWidth - 80;
+  const maxY = window.innerHeight - 80;
+  const x = 60 + Math.random() * (maxX - 60);
+  const y = 60 + Math.random() * (maxY - 60);
+
+  bag.style.left = x + 'px';
+  bag.style.top = y + 'px';
+
+  const removeTimeout = setTimeout(() => {
+    if (bag.parentNode) {
+      addLog('💸 Пачка бабок улетела... Не успел!');
+      bag.remove();
+    }
+  }, 5000);
+
+  bag.addEventListener('click', () => {
+    const bonus = Math.floor(autoPerSec * 20);
+    if (bonus > 0) {
+      score += bonus;
+      totalEarned += bonus;
+      victimEarned += bonus;
+      stats.totalEarnedAll += bonus;
+      stats.bagsCaught++;
+      playSound('bag');
+      addLog(`💵 Пачка бабок! +${formatNumber(bonus)} ₽ (доход за 20 сек)`);
+      spawnFloatingMoney(bonus, x, y);
+      checkVictimEscape();
+      updateUI();
+    } else {
+      addLog('💸 Пачка пустая — доход с братвы пока нулевой.');
+    }
+    bag.remove();
+    clearTimeout(removeTimeout);
+  });
+
+  document.body.appendChild(bag);
+}
+
+let caseTimeout = null;
+
+function scheduleMoneyCase() {
+  caseTimeout = setTimeout(() => {
+    if (document.querySelector('.money-case')) {
+      scheduleMoneyCase();
+      return;
+    }
+    spawnMoneyCase();
+    scheduleMoneyCase();
+  }, 300000);
+}
+
+function spawnMoneyCase() {
+  const caseEl = document.createElement('div');
+  caseEl.className = 'money-case';
+  caseEl.textContent = '💼';
+
+  const maxX = window.innerWidth - 80;
+  const maxY = window.innerHeight - 80;
+  caseEl.style.left = (60 + Math.random() * (maxX - 60)) + 'px';
+  caseEl.style.top = (60 + Math.random() * (maxY - 60)) + 'px';
+
+  const removeTimeout = setTimeout(() => {
+    if (caseEl.parentNode) {
+      addLog('💼 Кейс исчез — не успел кликнуть!');
+      caseEl.remove();
+    }
+  }, 10000);
+
+  caseEl.addEventListener('click', () => {
+    caseEl.remove();
+    clearTimeout(removeTimeout);
+    openMinigame();
+  });
+
+  document.body.appendChild(caseEl);
+}
+
+let minigameTimerInterval = null;
+let minigameMoveInterval = null;
+let minigameActive = false;
+
+function openMinigame() {
+  const overlay = document.getElementById('minigameOverlay');
+  const area = document.getElementById('minigameArea');
+  const timerEl = document.getElementById('minigameTimer');
+  area.innerHTML = '';
+  overlay.classList.add('active');
+  minigameActive = true;
+
+  let timeLeft = 6.0;
+  timerEl.textContent = timeLeft.toFixed(1) + ' сек';
+
+  let caught = 0;
+  const totalCoins = 3;
+  const coins = [];
+
+  for (let i = 0; i < totalCoins; i++) {
+    const coin = document.createElement('div');
+    coin.className = 'minigame-coin';
+    coin.textContent = '₽';
+    coin.style.left = Math.random() * (area.clientWidth - 60) + 'px';
+    coin.style.top = Math.random() * (area.clientHeight - 60) + 'px';
+    coin.addEventListener('click', () => {
+      if (!minigameActive) return;
+      coin.classList.add('caught');
+      caught++;
+      playSound('money');
+      if (caught >= totalCoins) {
+        endMinigame(true);
+      }
+    });
+    area.appendChild(coin);
+    coins.push(coin);
+  }
+
+  minigameMoveInterval = setInterval(() => {
+    if (!minigameActive) { clearInterval(minigameMoveInterval); return; }
+    coins.forEach(coin => {
+      if (coin.classList.contains('caught')) return;
+      coin.style.transition = 'left 0.7s ease, top 0.7s ease';
+      const newX = Math.random() * (area.clientWidth - 60);
+      const newY = Math.random() * (area.clientHeight - 60);
+      coin.style.left = newX + 'px';
+      coin.style.top = newY + 'px';
+    });
+  }, 800);
+
+  minigameTimerInterval = setInterval(() => {
+    if (!minigameActive) { clearInterval(minigameTimerInterval); return; }
+    timeLeft -= 0.1;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      timerEl.textContent = '0.0 сек';
+      endMinigame(false);
+    } else {
+      timerEl.textContent = timeLeft.toFixed(1) + ' сек';
+    }
+  }, 100);
+}
+
+function endMinigame(success) {
+  if (!minigameActive) return;
+  minigameActive = false;
+  clearInterval(minigameTimerInterval);
+  clearInterval(minigameMoveInterval);
+
+  const overlay = document.getElementById('minigameOverlay');
+  overlay.classList.remove('active');
+
+  if (success) {
+    const reward = Math.floor(autoPerSec * 180);
+    if (reward > 0) {
+      score += reward;
+      totalEarned += reward;
+      victimEarned += reward;
+      stats.totalEarnedAll += reward;
+      stats.casesCaught++;
+      stats.minigameCoinsCaught += 3;
+      playSound('bag');
+      addLog(`🎉 Кейс открыт! Награда: +${formatNumber(reward)} ₽ (доход за 3 минуты)`);
+      spawnFloatingMoney(reward, window.innerWidth / 2, window.innerHeight / 2);
+      checkVictimEscape();
+      updateUI();
+    } else {
+      addLog('🎉 Кейс открыт, но доход с братвы пока нулевой.');
+    }
+  } else {
+    addLog('💼 Не успел поймать все монеты — кейс закрылся.');
+  }
+}
+
+function renderStats() {
+  const totalClicksCount = stats.totalClicksAll;
+  const avgPerClick = totalClicksCount > 0 ? stats.totalEarnedAll / totalClicksCount : 0;
+  const sessionMin = Math.floor((Date.now() - stats.sessionStart) / 60000);
+  const sessionSec = Math.floor((Date.now() - stats.sessionStart) / 1000) % 60;
+
+  const baseOwned = Object.values(owned).reduce((a, b) => a + b, 0);
+  const eliteOwned = Object.values(ownedElite).reduce((a, b) => a + b, 0);
+
+  const victimsHtml = Object.entries(stats.victimKills)
+    .map(([id, count]) => {
+      const v = victimTypes.find(v => v.id === id);
+      return `<div class="stat-row"><span>${v ? v.name : id}</span><span>${count}</span></div>`;
+    }).join('') || '<div class="stat-row"><span>Пока никого</span><span>0</span></div>';
+
+  const bonusesHtml = bonusList
+    .filter(b => activeBonuses[b.id])
+    .map(b => `<div class="stat-row"><span>${b.icon} ${b.name}</span><span>активен</span></div>`)
+    .join('') || '<div class="stat-row"><span>Нет активных бонусов</span><span>—</span></div>';
+
+  document.getElementById('statsContent').innerHTML = `
+    <div class="stat-header">💰 Деньги и клики</div>
+    <div class="stat-row"><span>Всего кликов</span><span>${formatNumber(totalClicksCount)}</span></div>
+    <div class="stat-row"><span>Заработано за всё время</span><span>${formatNumber(stats.totalEarnedAll)} ₽</span></div>
+    <div class="stat-row"><span>Средний доход на клик</span><span>${formatNumber(avgPerClick)} ₽</span></div>
+    <div class="stat-row"><span>Сила отжима сейчас</span><span>${formatNumber(clickPower)} ₽</span></div>
+    <div class="stat-row"><span>Доход с братвы сейчас</span><span>${formatNumber(autoPerSec)} ₽/сек</span></div>
+    <div class="stat-row"><span>Критов</span><span>${formatNumber(stats.crits)}</span></div>
+
+    <div class="stat-header">👥 Терпилы</div>
+    ${victimsHtml}
+
+    <div class="stat-header">🏗 Улучшения</div>
+    <div class="stat-row"><span>Базовых куплено</span><span>${baseOwned}</span></div>
+    <div class="stat-row"><span>Элитных куплено</span><span>${eliteOwned}</span></div>
+    <div class="stat-row"><span>Престижей</span><span>${prestigeCount}</span></div>
+
+    <div class="stat-header">🎁 Подарки и мини-игры</div>
+    <div class="stat-row"><span>Пачек поймано</span><span>${stats.bagsCaught}</span></div>
+    <div class="stat-row"><span>Кейсов открыто</span><span>${stats.casesCaught}</span></div>
+    <div class="stat-row"><span>Монет поймано в мини-игре</span><span>${stats.minigameCoinsCaught}</span></div>
+
+    <div class="stat-header">⭐ Активные бонусы</div>
+    ${bonusesHtml}
+
+    <div class="stat-header">⏱ Сессия</div>
+    <div class="stat-row"><span>В игре</span><span>${sessionMin} мин ${sessionSec} сек</span></div>
+  `;
+}
+
+function openStats() {
+  renderStats();
+  document.getElementById('statsOverlay').classList.add('active');
+}
+
+function closeStats() {
+  document.getElementById('statsOverlay').classList.remove('active');
+}
+
+clickBtn.addEventListener('click', (e) => {
+  if (victimTimeLeft <= 0 && currentVictim.id !== 'normal') return;
+
+  let gained = clickPower * getMoneyMultiplier();
+  let crit = false;
+  if (hasBonus('crit') && Math.random() < 0.25) {
+    gained *= 5;
+    crit = true;
+  }
+  score += gained;
+  totalEarned += gained;
+  stats.totalEarnedAll += gained;
+  totalClicks++;
+  stats.totalClicksAll++;
+  victimEarned += gained;
+
+  playSound('click');
+
+  scoreEl.classList.add('pop');
+  setTimeout(() => scoreEl.classList.remove('pop'), 100);
+
+  clickBtn.classList.remove('pulse');
+  void clickBtn.offsetWidth;
+  clickBtn.classList.add('pulse');
+  setTimeout(() => clickBtn.classList.remove('pulse'), 200);
+
+  victimWrap.classList.remove('hit');
+  void victimWrap.offsetWidth;
+  victimWrap.classList.add('hit');
+  setTimeout(() => victimWrap.classList.remove('hit'), 200);
+
+  const rect = clickBtn.getBoundingClientRect();
+  const fx = rect.left + rect.width / 2 + (Math.random() - 0.5) * 80;
+  const fy = rect.top;
+  spawnFloatingMoney(gained, fx, fy);
+
+  if (crit) {
+    stats.crits++;
+    playSound('money');
+    addLog(`🎯 КРИТ! Терпила получил по полной: +${formatNumber(gained)} ₽`);
+  } else if (Math.random() < 0.15) {
+    playSound('money');
+    const bonus = Math.floor(clickPower * 3 * getMoneyMultiplier());
+    score += bonus;
+    totalEarned += bonus;
+    stats.totalEarnedAll += bonus;
+    victimEarned += bonus;
+    addLog(`💰 Терпила неожиданно отдал больше! +${formatNumber(bonus)} ₽`);
+    spawnFloatingMoney(bonus, fx + 40, fy - 20);
+  }
+
+  checkVictimEscape();
+  updateUI();
+});
+
+let tickCount = 0;
+function startAutoTick() {
+  const baseInterval = hasBonus('speed') ? 900 : 1000;
+  const victimInterval = currentVictim.autoInterval || 1000;
+  const interval = Math.max(400, Math.min(baseInterval, victimInterval));
+
+  setTimeout(() => {
+    if (autoPerSec > 0) {
+      const gained = autoPerSec * (interval / 1000) * getMoneyMultiplier();
+      score += gained;
+      totalEarned += gained;
+      stats.totalEarnedAll += gained;
+      victimEarned += gained;
+      tickCount++;
+      if (tickCount % 10 === 0) {
+        playSound('steal');
+        const phrases = [
+          'Братва принесла дань.', 'Шестёрки отжали мелочь.', 'С киосков капнуло.',
+          'Приора принесла наличку.', 'Район платит по счетам.'
+        ];
+        addLog(`💵 ${phrases[Math.floor(Math.random() * phrases.length)]} +${formatNumber(gained * 10)} ₽`);
+      }
+      checkVictimEscape();
+    }
+    updateUI();
+    startAutoTick();
+  }, interval);
+}
+startAutoTick();
+
+let lastFrameTime = performance.now();
+
+function victimLoop(now) {
+  const dt = (now - lastFrameTime) / 1000;
+  lastFrameTime = now;
+
+  if (!victimSpawning && currentVictim.id !== 'normal') {
+    if (victimTimeLeft > 0) {
+      victimTimeLeft -= dt;
+      if (victimTimeLeft < 0) victimTimeLeft = 0;
+      const pct = victimTimeLeft / currentVictim.time * 100;
+      victimTimerFill.style.width = pct + '%';
+      if (pct < 20) victimTimerFill.classList.add('low');
+      else victimTimerFill.classList.remove('low');
+
+      if (victimTimeLeft <= 0) {
+        victimTimerFill.classList.remove('low');
+        victimSpawning = true;
+        stats.victimKills[currentVictim.id] = (stats.victimKills[currentVictim.id] || 0) + 1;
+        addLog(`🏃 ${currentVictim.name} свалил!`);
+        playEscapeAnim();
+        setTimeout(() => {
+          spawnVictim();
+          victimSpawning = false;
+          lastFrameTime = performance.now();
+        }, 500);
+      }
+    }
+  }
+  requestAnimationFrame(victimLoop);
+}
+requestAnimationFrame(victimLoop);
+
+// ===== СОХРАНЕНИЕ / ЗАГРУЗКА =====
+const SAVE_KEY = 'maksonsBrigada';
+
+function getSaveData() {
+  return {
+    score, owned, ownedElite, showAll, prestigeCount, activeBonuses, totalClicks, totalEarned, stats, ownedHouse
+  };
+}
+
+function applySaveData(data) {
+  if (!data) return;
+  score = data.score || 0;
+  if (data.owned) allItems.forEach(it => { if (data.owned[it.id] !== undefined) owned[it.id] = data.owned[it.id]; });
+  if (data.ownedElite) eliteItems.forEach(el => { if (data.ownedElite[el.id] !== undefined) ownedElite[el.id] = data.ownedElite[el.id]; });
+  if (data.showAll !== undefined) { showAll = data.showAll; toggleAllBtn.textContent = showAll ? 'Скрыть будущие' : 'Показать все улучшения'; }
+  if (data.prestigeCount !== undefined) prestigeCount = data.prestigeCount;
+  if (data.activeBonuses) activeBonuses = data.activeBonuses;
+  if (data.totalClicks !== undefined) totalClicks = data.totalClicks;
+  if (data.totalEarned !== undefined) totalEarned = data.totalEarned;
+  if (data.stats) stats = { ...stats, ...data.stats };
+  if (data.ownedHouse) {
+    Object.keys(data.ownedHouse).forEach(k => {
+      if (ownedHouse[k] !== undefined) ownedHouse[k] = data.ownedHouse[k];
+    });
+  }
+  recalc();
+  addLog('💾 Прогресс загружен. Бригада на месте.');
+}
+
+function saveLocal() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(getSaveData()));
+  } catch(e) {}
+}
+
+function loadLocal() {
+  try {
+    const saved = localStorage.getItem(SAVE_KEY);
+    if (saved) {
+      applySaveData(JSON.parse(saved));
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+
+async function saveCloud() {
+  if (!player) return false;
+  try {
+    await player.setData(getSaveData(), true);
+    return true;
+  } catch(e) {
+    console.log('Cloud save failed:', e);
+    return false;
+  }
+}
+
+async function loadCloud() {
+  if (!player) return null;
+  try {
+    const data = await player.getData();
+    if (data && data.score !== undefined) return data;
+  } catch(e) {
+    console.log('Cloud load failed:', e);
+  }
+  return null;
+}
+
+async function saveGame() {
+  if (cloudAvailable && player) {
+    await saveCloud();
+  } else {
+    saveLocal();
+  }
+}
+
+async function loadGame() {
+  if (cloudAvailable && player) {
+    const cloudData = await loadCloud();
+    if (cloudData) {
+      applySaveData(cloudData);
+      return;
+    }
+  }
+  if (!loadLocal()) {
+    addLog('💾 Новая игра. Погнали!');
+  }
+}
+
+setInterval(() => {
+  saveGame();
+}, 5000);
+
+async function initYandexSDK() {
+  try {
+    ysdk = await YaGames.init();
+    player = await ysdk.getPlayer();
+    cloudAvailable = true;
+    console.log('Yandex SDK initialized, cloud available');
+
+    if (ysdk.features && ysdk.features.LoadingAPI) {
+      ysdk.features.LoadingAPI.ready();
+    }
+  } catch (e) {
+    cloudAvailable = false;
+    console.log('Yandex SDK not available (local mode)');
+  }
+
+  // После инициализации SDK загружаем игру
+  await loadGame();
+  if (!currentVictim) currentVictim = victimTypes[0];
+  victimTimeLeft = currentVictim.time;
+  if (currentVictim.id === 'normal') {
+    victimTimerBar.style.display = 'none';
+  } else {
+    victimTimerBar.style.display = 'block';
+  }
+  applyVictimModel();
+  recalc();
+  updateUI();
+
+  if (firstVictimDone) {
+    startHints();
+  }
+
+  renderHouseScene();
+  scheduleMoneyCase();
+  scheduleMoneyBag();
+}
+
+toggleAllBtn.addEventListener('click', () => {
+  showAll = !showAll;
+  toggleAllBtn.textContent = showAll ? 'Скрыть будущие' : 'Показать все улучшения';
+  renderShop();
+  renderElite();
+});
+
+function openPrestigeRoulette() {
+  prestigeOverlay.classList.add('active');
+  bonusCardsEl.innerHTML = '';
+  rouletteDisplay.textContent = '🎰';
+  let spins = 0;
+  const maxSpins = 20;
+  const icons = bonusList.map(b => b.icon);
+  const spinInterval = setInterval(() => {
+    rouletteDisplay.textContent = icons[Math.floor(Math.random() * icons.length)];
+    spins++;
+    if (spins >= maxSpins) {
+      clearInterval(spinInterval);
+      const shuffled = [...bonusList].sort(() => Math.random() - 0.5);
+      const chosen = shuffled.slice(0, 3);
+      rouletteDisplay.textContent = '🎉';
+      bonusCardsEl.innerHTML = chosen.map(b => `
+        <div class="bonus-card" data-bonus-id="${b.id}">
+          <div class="icon">${b.icon}</div>
+          <div class="bname">${b.name}</div>
+          <div class="bdesc">${b.desc}</div>
+        </div>
+      `).join('');
+      bonusCardsEl.querySelectorAll('.bonus-card').forEach(card => {
+        card.addEventListener('click', () => applyPrestige(card.dataset.bonusId));
+      });
+    }
+  }, 80);
+}
+
+function applyPrestige(bonusId) {
+  activeBonuses[bonusId] = true;
+  prestigeCount++;
+  score = 0; totalClicks = 0; totalEarned = 0; victimEarned = 0; firstVictimDone = false;
+  allItems.forEach(it => owned[it.id] = 0);
+  eliteItems.forEach(el => ownedElite[el.id] = 0);
+  currentVictim = victimTypes[0]; victimTimeLeft = currentVictim.time;
+  victimSpawning = false;
+  victimTimerBar.style.display = 'none';
+  applyVictimModel(); recalc();
+  prestigeOverlay.classList.remove('active');
+  addLog(`🌟 Престиж #${prestigeCount}. Выбран бонус: ${bonusList.find(b => b.id === bonusId).name}`);
+  playSound('elite');
+  updateUI();
+  saveGame();
+}
+
+prestigeBtn.addEventListener('click', () => {
+  const req = getPrestigeRequirement();
+  if (score < req) return;
+  if (!confirm(`Сбросить прогресс и выбрать бонус? Потребуется ${formatNumber(req)} ₽.`)) return;
+  openPrestigeRoulette();
+});
+
+document.getElementById('statsBtn').addEventListener('click', openStats);
+document.getElementById('statsCloseBtn').addEventListener('click', closeStats);
+document.getElementById('statsOverlay').addEventListener('click', (e) => {
+  if (e.target.id === 'statsOverlay') closeStats();
+});
+
+houseBtn.addEventListener('click', openHouse);
+document.getElementById('houseCloseBtn').addEventListener('click', closeHouse);
+houseOverlay.addEventListener('click', (e) => {
+  if (e.target.id === 'houseOverlay') closeHouse();
+});
+
+// Запускаем инициализацию SDK и загрузку игры
+initYandexSDK();
+</script>
+</body>
+</html>
